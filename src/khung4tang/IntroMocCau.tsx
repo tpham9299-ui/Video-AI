@@ -8,9 +8,9 @@ import {AbsoluteFill, Audio, continueRender, delayRender, random, Sequence, spri
 import {FONT} from '../theme';
 import {emRa, kep01} from '../3d-vector/toan3d';
 import type {MocCau} from './kieu';
-import {coTieuDeIntro, coVua, haiDong, INTRO_SAN, lamSachTieuDeIntro, LE_ND_V93, RONG_CHU, RONG_ND_V93, raIntro} from './bo_cuc_v93';
+import {coTieuDeIntro, conIntro, coVua, haiDong, INTRO_SAN, lamSachTieuDeIntro, LE_ND_V93, RONG_CHU, RONG_ND_V93, raIntro} from './bo_cuc_v93';
 
-export {giayIntro, INTRO_SAN, raIntro} from './bo_cuc_v93';
+export {giayIntro, INTRO_SAN, raIntro, raThanBai, khungHetIntro} from './bo_cuc_v93';
 
 const VANG_SANG = '#FFF1B8', VANG = '#F5C542', VANG_DAM = '#D99A1E';
 const CYAN = '#3FD8F2';
@@ -39,7 +39,7 @@ export const IntroMocCau: React.FC<{m: MocCau; t: number; G: number}> = ({m, t, 
   const f = Math.round(t * fps);
   const ra = raIntro(t, G);
   // T4 kiểm toán phiên 3: chữ Intro tắt hẳn khi thân bài mới hiện ~60% (trước đây giao thoa đều -> bóng hook mờ sau thẻ bước 1)
-  const con = 1 - Math.min(1, ra * 1.7);
+  const con = conIntro(t, G);   // v102.3: tắt hẳn trước khi thân bài hiện (không giao nhau)
   const tHook = G * 0.6;
   const lo = (tu: number, d = 0.35) => emRa((t - tu) / d);
   const lo_lo = (tu: number) => spring({frame: f - Math.round(tu * fps), fps, config: {damping: 14, stiffness: 150, mass: 0.7}});
@@ -118,7 +118,7 @@ export const IntroMocCau: React.FC<{m: MocCau; t: number; G: number}> = ({m, t, 
         opacity: kep01(sTD * 1.4) * con, transform: `scale(${0.9 + 0.1 * sTD}) translateY(${-ra * 40}px)`}}>
         {dongTD.map((d, i) => (
           <div key={i} data-intro-title data-va-cham="intro_tieu_de" style={{position: 'relative', fontWeight: 900, fontSize: coTD, lineHeight: 1.04, letterSpacing: -0.5, whiteSpace: 'nowrap'}}>
-            <span style={{position: 'absolute', inset: 0, whiteSpace: 'nowrap', textWrap: 'nowrap' as React.CSSProperties['textWrap'], color: VANG, textShadow: `0 0 18px rgba(245,197,66,0.55), 0 0 42px rgba(245,197,66,0.25), 0 4px 0 #5A3D06`}}>{d}</span>
+            <span aria-hidden="true" data-kd-bo="1" style={{position: 'absolute', inset: 0, whiteSpace: 'nowrap', textWrap: 'nowrap' as React.CSSProperties['textWrap'], color: VANG, textShadow: `0 0 18px rgba(245,197,66,0.55), 0 0 42px rgba(245,197,66,0.25), 0 4px 0 #5A3D06`}}>{d}</span>
             <span style={{position: 'relative', whiteSpace: 'nowrap', textWrap: 'nowrap' as React.CSSProperties['textWrap'], background: `linear-gradient(180deg, ${VANG_SANG} 8%, ${VANG} 52%, ${VANG_DAM} 96%)`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent'}}>{d}</span>
           </div>
         ))}

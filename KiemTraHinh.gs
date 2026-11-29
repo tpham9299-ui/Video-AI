@@ -37,7 +37,7 @@ var TU_VAT_THUC_ = [
   [/người quan sát|đứng cách|nhìn lên|nhìn xuống|góc nâng|góc hạ|tầm mắt/, ['nguoi'], 'người quan sát'],
   [/hàng rào|rào xung quanh|rào quanh|làm rào/, ['hang_rao'], 'hàng rào'], [/xe máy/, ['xe_may'], 'xe máy'], [/xe đạp/, ['xe_dap'], 'xe đạp'], [/xe buýt|xe khách/, ['xe_buyt'], 'xe buýt'],
   [/bưu điện|bệnh viện|nhà máy|ủy ban|uỷ ban|nhà văn hóa|khách sạn/, ['cong_trinh'], 'công trình (có biển tên)'], [/cửa hàng|siêu thị|tiệm|quầy hàng|chợ\b/, ['cua_hang'], 'cửa hàng'],
-  [/con đường|đường thẳng nối|quãng đường|đoạn đường/, ['con_duong', 'xe_hoi', 'xe_may', 'xe_dap'], 'con đường / xe'], [/rổ bóng|bóng rổ/, ['ro_bong_ro'], 'rổ bóng rổ'], [/cái giếng|giếng nước/, ['gieng'], 'cái giếng'],
+  [/con đường(?! (?:ngắn|đi của|bò|kiến))|đường thẳng nối|đoạn đường(?! ngắn)/, ['con_duong', 'xe_hoi', 'xe_may', 'xe_dap'], 'con đường / xe'], [/rổ bóng|bóng rổ/, ['ro_bong_ro'], 'rổ bóng rổ'], [/cái giếng|giếng nước/, ['gieng'], 'cái giếng'],
   [/mảnh vườn|khu vườn|vườn rau|mảnh đất|thửa ruộng|sân bóng|hồ bơi|bể bơi/, ['@canh_that', '@hinh_hoc', '@hinh_tu_do'], 'mảnh đất / vườn (vẽ nhìn từ trên với canh_that nhin "tren")']
 ];
 // vật 3D cũ cũng chấp nhận được cho một số tên
@@ -466,10 +466,40 @@ function kiemTraSanKhau_(du, cn, idCu) {
   return '';
 }
 
+// v102.3: CHỈ vẽ ô tô / xe khi đề thật sự nói về xe cộ / giao thông. "quãng đường", "vận tốc", "con đường ngắn nhất"
+// đứng riêng KHÔNG đủ (bài kiến bò trên hình trụ trải phẳng từng rơi về xe_hoi). Khớp RE_XE_CO ở scripts/du_phong_t2.py.
+var RE_XE_CO_ = /ô\s*tô|ôtô|xe hơi|xe máy|xe đạp|xe buýt|xe khách|xe tải|lái xe|chiếc xe|đoàn tàu|tàu hỏa|tàu điện|giao thông|km\/h/i;
+var VAT_XE_ = ['xe_hoi', 'xe', 'xe_may', 'xe_dap', 'xe_buyt', 'con_duong'];
+var RE_KHOI_TRAI_PHANG_ = /hình trụ|trụ tròn|ống trụ|cột trụ|hình nón|phễu|trải phẳng|mặt xung quanh|con kiến|hình hộp|lập phương/i;
+function laDeXeCo_(t) { return RE_XE_CO_.test(String(t || '')); }
+// Gỡ vật xe khỏi mọi cảnh / sân khấu khi đề không có xe; bài khối trụ / nón / hộp / trải phẳng -> vật hình học trung tính.
+function locXeHoiVoLy_(kb, deGoc) {
+  var sua = [];
+  if (!kb) return sua;
+  var de = String(deGoc || kb.de_bai || '').toLowerCase();
+  if (laDeXeCo_(de)) return sua;
+  var thay = RE_KHOI_TRAI_PHANG_.test(de) ? (/hình nón|phễu/.test(de) ? 'non' : (/hình hộp|lập phương/.test(de) && !/trụ/.test(de) ? 'khoi_hop' : 'tru')) : 'bieu_tuong';
+  (kb.canh || []).forEach(function (c, i) {
+    var du = c && c.minh_hoa && c.minh_hoa.du_lieu;
+    if (!du || !Array.isArray(du.vat)) return;
+    var truoc = du.vat.length;
+    // vật thư viện (ten = xe_hoi...) -> gỡ; khối 3D loai = 'xe' -> khối hình học đúng đề (tru / non / khoi_hop)
+    du.vat = du.vat.filter(function (v) { return !(v && v.ten && VAT_XE_.indexOf(String(v.ten)) >= 0); }).map(function (v) {
+      if (!v || VAT_XE_.indexOf(String(v.loai || '')) < 0) return v;
+      sua.push('XE_VO_LY_CANH_' + (i + 1) + '->' + thay);
+      var moi = JSON.parse(JSON.stringify(v));
+      moi.loai = thay === 'bieu_tuong' ? 'khoi_hop' : thay;
+      return moi;
+    });
+    if (du.vat.length !== truoc) sua.push('XE_VO_LY_CANH_' + (i + 1) + ': gỡ vật xe');
+  });
+  if (kb.ban_ve && Array.isArray(kb.ban_ve.vat)) kb.ban_ve.vat.forEach(function (x) { if (x && VAT_XE_.indexOf(x.ten) >= 0) { x.ten = thay; sua.push('BAN_VE_XE->' + thay); } });
+  return sua;
+}
 // CẢNH LIÊN HỆ THỰC TẾ: máy tự vẽ VẬT THẬT đa dạng khớp lời thoại (tránh lạm dụng hộp quà hop_qua chung chung).
 var LIEN_HE_VAT_ = [[/chuồng|trang trại|nông trại|rào/, 'hang_rao'], [/sân bóng|bóng đá|đá bóng|cầu thủ|thi đấu|chia bảng/, 'qua_bong'], [/bóng rổ/, 'ro_bong_ro'],
   [/tòa nhà|cao ốc|chung cư/, 'toa_nha'], [/xây nhà|ngôi nhà|nhà ở|thi công|công trình|vật liệu/, 'nha'], [/ngân hàng|lãi suất|gửi tiết kiệm|vay|tài chính|đầu tư/, 'ngan_hang'],
-  [/heo đất|để dành/, 'heo_dat'], [/tiền|mua|bán|giá|chi phí/, 'tien'], [/xe buýt/, 'xe_buyt'], [/xe máy/, 'xe_may'], [/xe đạp/, 'xe_dap'], [/ô tô|xe hơi|lái xe|quãng đường|giao thông/, 'xe_hoi'],
+  [/heo đất|để dành/, 'heo_dat'], [/tiền|mua|bán|giá|chi phí/, 'tien'], [/xe buýt/, 'xe_buyt'], [/xe máy/, 'xe_may'], [/xe đạp/, 'xe_dap'], [RE_XE_CO_, 'xe_hoi'],
   [/cây|vườn|trồng/, 'cay'], [/cây cầu|bắc cầu/, 'cau'], [/thuyền|sông|ca nô/, 'thuyen'], [/máy bay|hàng không/, 'may_bay'], [/cột điện|dây điện/, 'cot_dien'],
   [/hồ bơi|bể bơi|hồ nước|bể nước/, 'ho_nuoc'], [/trường|lớp học|học sinh|thi cử|trắc nghiệm|chọn đội/, 'truong_hoc'], [/cửa hàng|siêu thị|quán|mua sắm|khách hàng/, 'cua_hang'], [/hải đăng/, 'hai_dang'], [/thang/, 'thang'], [/diều/, 'dieu'],
   [/cái bàn|mặt bàn|bàn học|bàn ăn/, 'ban'], [/ti vi|tivi|màn hình/, 'ti_vi'], [/kim tự tháp/, 'kim_tu_thap'], [/tháp truyền hình|tháp phát sóng|tháp thép/, 'thap'],
@@ -3284,8 +3314,42 @@ function tuSuaHinhPhangChuan_(kb, r) {
     if (dong.length > 5) sua.push('trang "' + t.tieu_de + '" > 5 dòng -> chia trang');
   });
   hp.trang_chung_minh = trangMoi;
+  sua = sua.concat(chuanBanKinhHp_(hp));   // v102.3: MK = R -> MK = OA
   // cảnh: công thức nằm trong trang chứng minh -> bỏ noi_dung_man_hinh / buoc_ve trùng lặp
   kb.canh.forEach(function (c) { if (c && Array.isArray(c.noi_dung_man_hinh) && c.noi_dung_man_hinh.length) { c.noi_dung_man_hinh = []; c.moc_loi = []; } if (c) delete c.buoc_ve; });
+  return sua;
+}
+
+// v102.3: mệnh đề bằng đoạn dùng ký hiệu bán kính ("MK = R", "2R", "R_O") -> đổi sang đoạn TÂM–ĐIỂM TRÊN đường tròn đã dựng
+// (vd "R" -> "OA"), khớp scripts/hinh_phang/kiem_chung.py ban_kinh_ky_hieu (Python còn tự quy đổi khi không đổi được ở đây).
+var RE_BAN_KINH_HP_ = /^\s*(\d+(?:[.,]\d+)?)?\s*(?:\\?[Rr](?:_\{?\(?([A-Z])\)?\}?)?|bán\s*kính(?:\s*\(?([A-Z])\)?)?)\s*$/;
+function chuanBanKinhHp_(hp) {
+  var sua = [];
+  if (!hp || !Array.isArray(hp.phep_dung)) return sua;
+  var tronTam = {}, diemTren = {};
+  hp.phep_dung.forEach(function (b) {
+    if (!b) return;
+    if (b.loai === 'duong_tron') tronTam[String(b.tam || 'O').trim()] = true;
+    var tren = String(b.tren || b.duong_tron || '').replace(/[()\s]/g, '');
+    var tam = b.loai === 'tam_giac_noi_tiep' ? String(b.tam || 'O').trim() : tren;
+    var ds = b.loai === 'tam_giac_noi_tiep' ? (Array.isArray(b.dinh) ? b.dinh : String(b.dinh || '').match(/[A-Z]'?/g) || [])
+      : (b.loai === 'diem_tren' && /^[A-Z]$/.test(tren)) ? [b.ten] : b.loai === 'duong_kinh' ? [b.tu, b.ten] : [];
+    if (b.loai === 'tam_giac_noi_tiep') tronTam[tam] = true;
+    ds.forEach(function (x) { if (x && tam && !diemTren[tam]) diemTren[tam] = String(x).trim(); });
+  });
+  var tams = Object.keys(tronTam);
+  function doi(x) {
+    var m = RE_BAN_KINH_HP_.exec(String(x || ''));
+    if (!m || m[1]) return x;   // "2R" giữ cho Python quy đổi (hệ số)
+    var tam = m[2] || m[3] || (tams.length ? tams[0] : '');
+    return tam && diemTren[tam] ? tam + diemTren[tam] : x;
+  }
+  function suaMd(md, noi) {
+    if (!md || md.loai !== 'bang_doan') return;
+    ['a', 'b'].forEach(function (k) { var y = doi(md[k]); if (y !== md[k]) { sua.push(noi + ': bán kính "' + md[k] + '" -> ' + y); md[k] = y; } });
+  }
+  if (hp.muc_tieu && typeof hp.muc_tieu === 'object') suaMd(hp.muc_tieu.menh_de, 'mục tiêu');
+  (hp.trang_chung_minh || []).forEach(function (t) { ((t && t.dong) || []).forEach(function (d) { if (d && typeof d === 'object') suaMd(d.menh_de, 'dòng chứng minh'); }); });
   return sua;
 }
 
@@ -3293,6 +3357,7 @@ function tuSuaHinhThuc_(kb, r) {
   var sua = [];
   if (kb && kb.bai_hoc_rut_ra !== undefined && !Array.isArray(kb.bai_hoc_rut_ra) && typeof mangBaiHoc_ === 'function') kb.bai_hoc_rut_ra = mangBaiHoc_(kb.bai_hoc_rut_ra);   // v99.2b: chuỗi -> mảng
   if (kb && typeof veSinhKb_ === 'function') sua = sua.concat(veSinhKb_(kb, r));   // v99.2 Evergreen: luôn chạy (kể cả tắt Auto-fix)
+  if (kb) sua = sua.concat(locXeHoiVoLy_(kb, kb.de_bai));   // v102.3: cấm ô tô khi đề không có xe cộ / giao thông
   if (!batAutoFix_() || !kb || !Array.isArray(kb.canh)) return sua;
   if (kb.hinh_phang_chuan) sua = sua.concat(tuSuaHinhPhangChuan_(kb, r));   // v94
   if (kb.hinh_khong_gian && typeof tuSuaKhongGian_ === 'function') sua = sua.concat(tuSuaKhongGian_(kb, r));   // v97

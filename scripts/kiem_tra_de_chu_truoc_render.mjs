@@ -139,9 +139,20 @@ async function doHopVaDomTrongTrang(opts) {
   const ds = [...document.querySelectorAll('[data-va-cham]')];
   const ids = new Map(ds.map((e, i) => [e, i]));
   const cat = /^(hidden|clip|auto|scroll)$/;
+  // v102.3: bỏ qua lớp trang trí aria-hidden (lớp phát sáng tiêu đề Intro lặp lại cùng chữ) -> không còn "XX" nhân đôi trong báo cáo
+  const chuThat = (el) => {
+    let s = '';
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const an = n.parentElement && n.parentElement.closest('[aria-hidden="true"]');
+      if (an && el.contains(an)) continue;
+      s += n.textContent || '';
+    }
+    return s;
+  };
   const hop = ds.flatMap((e, id) => {
     const {x, y, width: w, height: h} = e.getBoundingClientRect();
-    const text = (e.textContent || '').replace(/\s+/g, ' ').trim();
+    const text = chuThat(e).replace(/\s+/g, ' ').trim();
     if (!text || !w || !h || getComputedStyle(e).visibility !== 'visible') return [];
     let opacity = 1;
     const cha = [];

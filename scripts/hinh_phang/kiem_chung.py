@@ -134,9 +134,44 @@ def _vec(H, ref):
     return tru(H.d(ds[1]), H.d(ds[0]))
 
 
+# v102.3: bán kính viết bằng ký hiệu ("R", "r", "R_O", "2R", "\\frac{R}{2}", "bán kính") -> quy đổi theo đường tròn đã dựng.
+RE_BAN_KINH = re.compile(r"^\s*(\d+(?:[.,]\d+)?)?\s*(?:\\?(?:R|r)(?:_\{?\(?([A-Z]'?)\)?\}?)?|bán\s*kính(?:\s*\(?([A-Z]'?)\)?)?)\s*(?:/\s*(\d+(?:[.,]\d+)?))?\s*$")
+RE_BAN_KINH_FRAC = re.compile(r"^\s*\\[dt]?frac\{\s*(\d*(?:[.,]\d+)?)\s*(R|r)(?:_\{?([A-Z])\}?)?\s*\}\{\s*(\d+(?:[.,]\d+)?)\s*\}\s*$")
+
+
+def ban_kinh_ky_hieu(H, ref):
+    """'R' / '2R' / 'R/2' / 'R_O' / 'bán kính (O)' -> độ dài thật theo đường tròn đã dựng; không phải ký hiệu bán kính -> None.
+    Nhiều đường tròn mà không chỉ tâm -> chọn đường tròn chính dựng đầu tiên (vai 'chinh')."""
+    s = str(ref or "").strip()
+    m = RE_BAN_KINH.match(s)
+    if m:
+        he, tam, tam2, chia = m.group(1), m.group(2) or m.group(3), None, m.group(4)
+    else:
+        m = RE_BAN_KINH_FRAC.match(s)
+        if not m:
+            return None
+        he, tam, chia = m.group(1), m.group(3), m.group(4)
+    cac = getattr(H, "C", {}) or {}
+    if not cac:
+        raise LoiDung("HP_DUNG_LOI", "'%s' là bán kính nhưng chưa dựng đường tròn nào" % s)
+    khoa = None
+    if tam:
+        khoa = next((k for k, t in (getattr(H, "C_tam", {}) or {}).items() if chuan_ten(t) == chuan_ten(tam)), None)
+        if khoa is None and khoa_duong_tron(tam) in cac:
+            khoa = khoa_duong_tron(tam)
+    if khoa is None:
+        chinh = [n.get("khoa") for n in getattr(H, "net", []) if n.get("loai") == "tron" and n.get("vai", "chinh") == "chinh"]
+        khoa = next((k for k in chinh if k in cac), None) or next(iter(cac))
+    r = float(cac[khoa][2])
+    return r * float(str(he or "1").replace(",", ".") or 1) / float(str(chia or "1").replace(",", "."))
+
+
 def _do_dai(H, ref):
     ds = tach_diem(ref)
     if len(ds) != 2:
+        r = ban_kinh_ky_hieu(H, ref)
+        if r is not None:
+            return r
         raise LoiDung("HP_DUNG_LOI", "'%s' không phải đoạn thẳng 2 điểm" % ref)
     return kc(H.d(ds[0]), H.d(ds[1]))
 

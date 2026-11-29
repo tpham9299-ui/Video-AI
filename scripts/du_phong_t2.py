@@ -15,6 +15,7 @@ Vai trò (Lớp 3 — chốt cuối chống thiếu hình Tầng 2 / chống đ�
   - Gắn cờ `tu_cuu_t2: True` để nhật ký BP2 và `scripts/chuanbi.py` theo dõi rõ.
 """
 import json
+import math
 import os
 import re
 import sys
@@ -30,6 +31,7 @@ MANH_THUC_TE = (
     "tui_tien_lai_suat",
     "hop_chu_nhat_3d",
     "dong_ho_thoi_gian",
+    "tru_trai_phang",
 )
 MANH_XAC_SUAT = (
     "hop_bi_mau",
@@ -37,7 +39,67 @@ MANH_XAC_SUAT = (
     "dong_xu",
     "la_bai_the_so",
     "nut_cay_xac_suat",
+    "o_quy_tac_nhan",
 )
+
+# v102.3: CHỈ vẽ xe khi đề thật sự nói về ô tô / xe cộ / giao thông ("quãng đường", "vận tốc" đứng riêng KHÔNG đủ:
+# bài kiến bò trên hình trụ cũng hỏi "quãng đường ngắn nhất"). Khớp RE_XE_CO_ ở KiemTraHinh.gs.
+RE_XE_CO = re.compile(r"ô\s*tô|ôtô|xe hơi|xe máy|xe đạp|xe buýt|xe khách|xe tải|lái xe|chiếc xe|đoàn tàu|tàu hỏa|tàu điện|giao thông|km/h", re.I)
+# Khối tròn xoay / hộp / trải phẳng -> sân khấu hình học tương ứng (trải phẳng hình trụ -> hình chữ nhật + đường chéo)
+RE_KHOI_TRU = re.compile(r"hình trụ|trụ tròn|ống trụ|cột trụ|bồn trụ|thân cột|cái cột|\blon\b|ống hình trụ", re.I)
+RE_KHOI_NON = re.compile(r"hình nón|nón lá|cái phễu|\bphễu\b", re.I)
+RE_TRAI_PHANG = re.compile(r"trải phẳng|mặt xung quanh|bò (?:trên|quanh|dọc)|quấn quanh|cuốn quanh|dây quấn|con kiến", re.I)
+RE_NGAY_SINH = re.compile(r"ngày sinh|sinh nhật|trùng ngày|trùng nhau|đôi một khác|khác nhau đôi một|quy tắc nhân", re.I)
+
+
+def la_de_xe_co(t):
+    """v102.3 (khớp laDeXeCo_ ở KiemTraHinh.gs): đề có ô tô / xe cộ / giao thông thật."""
+    return bool(RE_XE_CO.search(str(t or "")))
+
+
+def _so_sau(t, mau):
+    m = re.search(mau, t, re.I)
+    if not m:
+        return None
+    try:
+        return float(m.group(1).replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+
+
+def so_viet_gon(v):
+    """12.0 -> "12", 2.5 -> "2,5" (dấu phẩy thập phân kiểu Việt)."""
+    if v is None:
+        return ""
+    if abs(v - round(v)) < 1e-9:
+        return str(int(round(v)))
+    return ("%.2f" % v).rstrip("0").rstrip(".").replace(".", ",")
+
+
+def trich_khoi_trai_phang(van):
+    """Đọc kích thước khối trải phẳng từ đề: chu vi đáy / bán kính / chiều cao (+ đơn vị)."""
+    t = str(van or "")
+    dv_m = re.search(r"\d\s*(cm|dm|mm|km|m)\b", t)
+    dv = dv_m.group(1) if dv_m else ""
+    C = _so_sau(t, r"chu vi(?:\s*(?:đáy|đường tròn đáy|mặt đáy))?\s*(?:là|bằng|=)?\s*(\d+(?:[.,]\d+)?)")
+    r = _so_sau(t, r"bán kính(?:\s*đáy)?\s*(?:là|bằng|=)?\s*(\d+(?:[.,]\d+)?)")
+    h = _so_sau(t, r"(?:chiều cao|cao)\s*(?:là|bằng|=)?\s*(\d+(?:[.,]\d+)?)")
+    return {"C": C, "r": r, "h": h, "dv": dv}
+
+
+def trich_quy_tac_nhan(van):
+    """Bài ngày sinh / bốc thẻ: k lượt (học sinh / người / lần) chọn từ N giá trị (thẻ 1..N, 365 ngày)."""
+    t = str(van or "").lower()
+    N = _so_sau(t, r"(?:từ\s*)?1\s*(?:đến|tới|-|–|…|\.\.\.)\s*(\d+)")
+    if N is None:
+        N = _so_sau(t, r"(\d+)\s*(?:ngày|thẻ|tấm thẻ|lá|số)")
+    k = _so_sau(t, r"(\d+)\s*(?:học sinh|người|bạn|em|vị khách|lần|thẻ được|lượt)")
+    if N is None or k is None:
+        return None
+    N, k = int(N), int(k)
+    if not (2 <= k <= 6 and N >= k):
+        return None
+    return {"N": N, "k": k}
 
 _MACRON = {"A": "Ā", "E": "Ē", "I": "Ī", "O": "Ō", "U": "Ū"}
 
@@ -195,6 +257,9 @@ def chon_manh_du_phong(kb):
             manh = "hop_bi_mau"
         elif len(doi_tuong_dat_ten(van)) >= 2 and re.search(DOI_TUONG_KET_NOI, t_de):
             manh = "so_do_diem_ket_noi"
+        elif trich_quy_tac_nhan(t_de) and (RE_NGAY_SINH.search(t_de) or re.search(r"thẻ|lá bài|đánh số|phiếu", t_de)):
+            # v102.3: ngày sinh / bốc thẻ có hoàn lại -> dãy ô quy tắc nhân đổi theo từng bước (không đứng im 2 icon)
+            manh = "o_quy_tac_nhan"
         elif re.search(r"thẻ|lá bài|bộ bài|đánh số|phiếu", t_de):
             manh = "la_bai_the_so"
         elif re.search(r"bayes|xét nghiệm|dương tính|âm tính|có điều kiện|lần lượt|liên tiếp|độc lập|bắn|thi đấu|cây xác suất|sơ đồ cây|nhà máy|phân xưởng", t):
@@ -204,7 +269,7 @@ def chon_manh_du_phong(kb):
         else:
             manh = "so_do_du_kien"
         return {"manh": manh, "mon": "XAC_SUAT", "bi": _trich_bi_mau(van_day_du), "so": _trich_so_lieu(van), "cong_thuc": cong_thuc,
-                "doi_tuong": doi_tuong_dat_ten(van)}
+                "doi_tuong": doi_tuong_dat_ten(van), "qtn": trich_quy_tac_nhan(t_de), "dap_an": str(kb.get("dap_an_cuoi") or kb.get("dap_an") or "")}
 
     # Toán thực tế (THUC_TE): bài tiền bạc / tài chính TUYỆT ĐỐI không rơi về hop_chu_nhat_3d
     la_tai_chinh = bool(re.search(r"lãi suất|lãi kép|gửi tiết kiệm|ngân hàng|tiền gửi|trả góp|vay vốn|lạm phát|lợi nhuận|doanh thu|giá vé|giá bán|chi phí|giảm giá|tăng giá|tiền lãi|kinh doanh", t_de))
@@ -214,7 +279,10 @@ def chon_manh_du_phong(kb):
         manh = "bieu_do_loi_nhuan"
     elif re.search(r"bể|nước|chất lỏng|vòi|chảy|dung dịch|bồn nước|lít|thể tích nước|mực nước", t):
         manh = "be_nuoc_muc_chat_long"
-    elif re.search(r"ô tô|xe máy|xe hơi|tàu|chuyển động|vận tốc|quãng đường|phanh|hãm|km/h|m/s|xuất phát|đi từ", t):
+    elif RE_KHOI_TRU.search(t_de) or RE_KHOI_NON.search(t_de) or (RE_TRAI_PHANG.search(t_de) and re.search(r"hộp|lập phương|hình trụ|hình nón|khối", t_de)):
+        # v102.3: hình trụ / nón / hộp trải phẳng -> sân khấu hình học (KHÔNG BAO GIỜ rơi về ô tô)
+        manh = "tru_trai_phang"
+    elif la_de_xe_co(t_de):
         manh = "xe_di_chuyen"
     elif re.search(r"đồng hồ|kim giờ|kim phút|thời gian|chu kì|bao nhiêu phút|sau bao lâu", t):
         manh = "dong_ho_thoi_gian"
@@ -224,30 +292,55 @@ def chon_manh_du_phong(kb):
         manh = "tui_tien_lai_suat"
     else:
         manh = "so_do_du_kien"
-    return {"manh": manh, "mon": "THUC_TE", "bi": {}, "so": _trich_so_lieu(van), "cong_thuc": cong_thuc}
+    khoi = "non" if RE_KHOI_NON.search(t_de) else ("tru" if RE_KHOI_TRU.search(t_de) else "hop")
+    return {"manh": manh, "mon": "THUC_TE", "bi": {}, "so": _trich_so_lieu(van), "cong_thuc": cong_thuc,
+            "khoi": khoi, "kich_thuoc": trich_khoi_trai_phang(van), "dap_an": str(kb.get("dap_an_cuoi") or kb.get("dap_an") or "")}
+
+
+def vai_tro_buoc(b, i, n_eff):
+    """v102.3: vai trò sư phạm của bước theo nhãn / tiêu đề (KHÔNG theo vị trí cứng):
+    de_bai -> bay -> phan_tich -> tinh_toan -> dap_an -> thu_lai. "Biến cố đối", "loại trừ"... ở bước Phân tích
+    KHÔNG còn bị coi là bẫy (trước đây làm người que kẹt "Cẩn thận bẫy!" sang Bước 3 / Bước 5)."""
+    b = b if isinstance(b, dict) else {}
+    txt = (str(b.get("nhan") or "") + " " + str(b.get("tieu_de") or "")).lower()
+    if re.search(r"thử lại|kiểm tra lại|kiểm chứng|thử ngược", txt):
+        return "thu_lai"
+    if re.search(r"bẫy|cẩn thận|sai lầm|dễ nhầm|ngộ nhận", txt):
+        return "bay"
+    if re.search(r"đáp án|kết luận|chốt|kết quả|đáp số", txt):
+        return "dap_an"
+    if i == 0 or re.search(r"đề bài|đọc đề|bài toán|đặt vấn đề", txt):
+        return "de_bai" if i == 0 or not re.search(r"tính|thay số", txt) else "tinh_toan"
+    if re.search(r"tính|thay số|áp dụng|pytago|py-ta-go|pythago|công thức|quy tắc nhân|nhân", txt):
+        return "tinh_toan"
+    if i == n_eff - 1:
+        return "dap_an"
+    return "phan_tich"
+
+
+NHAN_VAT_THEO_VAI = {
+    "de_bai": ("nguoi_que_gai_dau", "ket", "Đọc đề"),
+    "bay": ("nguoi_que_canh_bao", "do", "Cẩn thận bẫy!"),
+    "phan_tich": ("nguoi_que_chi_bang", "nhan", "Phân tích"),
+    "tinh_toan": ("nguoi_que_aha", "ket", "Tính toán"),
+    "dap_an": ("nguoi_que_hoan_ho", "la", "Đáp án!"),
+    "thu_lai": ("nguoi_que_chi_bang", "la", "Thử lại"),
+}
+
+
+def vai_tro_cac_buoc(buoc_list, n_eff):
+    return [vai_tro_buoc(buoc_list[i] if i < len(buoc_list) else {}, i, n_eff) for i in range(n_eff)]
 
 
 def _nhan_vat_theo_buoc(buoc_list, n_eff):
-    """Đổi biểu cảm nhân vật người que theo tiến trình bước:
-    gai_dau -> chi_bang -> (canh_bao nếu bước bẫy/biến cố đối) -> aha -> hoan_ho.
-    """
-    ra = []
-    for i in range(n_eff):
-        b = buoc_list[i] if i < len(buoc_list) and isinstance(buoc_list[i], dict) else {}
-        txt = (str(b.get("nhan") or "") + " " + str(b.get("tieu_de") or "")).lower()
-        if i == 0:
-            ra.append(("nguoi_que_gai_dau", "ket"))
-        elif i == n_eff - 1:
-            ra.append(("nguoi_que_hoan_ho", "la"))
-        elif re.search(r"bẫy|lưu ý|sai|cẩn thận|biến cố đối|loại|trừ", txt):
-            ra.append(("nguoi_que_canh_bao", "do"))
-        elif i == n_eff - 2 and n_eff >= 4:
-            ra.append(("nguoi_que_aha", "ket"))
-        elif i == 1:
-            ra.append(("nguoi_que_chi_bang", "nhan"))
-        else:
-            ra.append(("nguoi_que_aha", "ket"))
-    return ra
+    """Biểu cảm người que bám ĐÚNG vai trò từng bước (Đề bài -> Bẫy -> Phân tích -> Tính toán -> Đáp án -> Thử lại).
+    Trả [(hàm, màu)] như cũ (tương thích ngược); nhãn lấy qua `nhan_nhan_vat`."""
+    return [NHAN_VAT_THEO_VAI[v][:2] for v in vai_tro_cac_buoc(buoc_list, n_eff)]
+
+
+def nhan_nhan_vat(buoc_list, n_eff):
+    """Nhãn dưới người que theo vai trò; chỉ có "Thử lại" khi kịch bản thật sự có bước Thử lại."""
+    return [NHAN_VAT_THEO_VAI[v][2] for v in vai_tro_cac_buoc(buoc_list, n_eff)]
 
 
 def _cum_khi_noi(kb, buoc_list, idx, n_eff):
@@ -266,7 +359,26 @@ def _cum_khi_noi(kb, buoc_list, idx, n_eff):
     return ""
 
 
-def _gia_tri_mo_hinh_buoc(chon, idx, n, nhan_buoc, so_da):
+def _phan_tram_dap_an(dap_an):
+    """"481626601/17748900625" | "0,0271" | "2,71%" -> "2,71%" (None nếu không đọc được)."""
+    t = str(dap_an or "").replace(" ", "")
+    m = re.search(r"(\d+(?:[.,]\d+)?)%", t)
+    if m:
+        return m.group(1).replace(".", ",") + "%"
+    m = re.search(r"(\d+)/(\d+)", t)
+    if m and int(m.group(2)):
+        v = int(m.group(1)) / int(m.group(2))
+    else:
+        m = re.search(r"0[.,]\d+", t)
+        if not m:
+            return None
+        v = float(m.group(0).replace(",", "."))
+    if not 0 < v < 1:
+        return None
+    return ("%.2f" % (v * 100)).replace(".", ",") + "%"
+
+
+def _gia_tri_mo_hinh_buoc(chon, idx, n, nhan_buoc, so_da, vai="phan_tich"):
     """Trả (gia_tri, mau_mo_hinh, nhan_duoi) thay đổi rõ rệt qua từng bước."""
     manh = chon["manh"]
     mau_chuoi = ["nhan", "la", "cam", "ket"]
@@ -276,6 +388,51 @@ def _gia_tri_mo_hinh_buoc(chon, idx, n, nhan_buoc, so_da):
         nhan_sach = _che_dap_an_nhan(nhan_sach, so_da)
     if not nhan_sach:
         nhan_sach = ("Phân tích đề", "Thiết lập", "Tính toán", "Chốt kết quả")[min(idx, 3)]
+
+    da_cong_bo = vai in ("dap_an", "thu_lai")
+
+    if manh == "tru_trai_phang":
+        kt = chon.get("kich_thuoc") or {}
+        dv = (" " + kt.get("dv")) if kt.get("dv") else ""
+        khoi = chon.get("khoi") or "tru"
+        C, r, h = kt.get("C"), kt.get("r"), kt.get("h")
+        if C is None and r is not None:
+            C = 2 * math.pi * r
+        if khoi == "tru":
+            a = ("C/2 = " + so_viet_gon(C / 2.0) + dv) if C else "C/2"
+        elif khoi == "non":
+            a = ("l = " + so_viet_gon(h) + dv) if h else "l"
+        else:
+            a = "a + b"
+        b = ("h = " + so_viet_gon(h) + dv) if (h and khoi != "non") else ("r = " + so_viet_gon(r) + dv if r else "h")
+        pha = {"de_bai": 0, "bay": 1, "phan_tich": 2}.get(vai, 3)
+        d = "d = ?"
+        if da_cong_bo:
+            m = re.search(r"\d+(?:[.,]\d+)?(?:\s*(?:cm|dm|mm|km|m)\b)?", str(chon.get("dap_an") or ""))
+            d = ("d = " + m.group(0)) if m else "d min"
+        gt = {"khoi": khoi, "pha": pha, "a": a, "b": b, "d": d, "bay": "Không xuyên"}
+        return gt, ("ket" if da_cong_bo else mau), nhan_sach
+
+    if manh == "o_quy_tac_nhan":
+        q = chon.get("qtn") or {"N": 6, "k": 3}
+        N, k = int(q["N"]), int(q["k"])
+        rong = [str(N)] * k
+        giam = [str(N - j) for j in range(k)]
+        ket = ""
+        if vai == "de_bai":
+            gt = {"o": ["?"] * k, "hien": 0, "tren": "%d lượt · 1→%d" % (k, N)}
+        elif vai == "bay":
+            gt = {"o": rong, "hien": 1, "tren": "Bẫy: đếm ≥ 2 trùng"}
+        elif vai == "phan_tich":
+            gt = {"o": rong, "hien": k, "tren": "n(Ω) = %d%s" % (N, str(k).translate(str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")))}
+        else:
+            if da_cong_bo:
+                pt = _phan_tram_dap_an(chon.get("dap_an"))
+                ket = ("P ≈ " + pt) if pt else "P(A) = 1 − P(Ā)"
+            gt = {"o": giam, "hien": k if vai != "tinh_toan" else max(2, min(k, idx)), "tren": "n(Ā) = %d·…·%d" % (N, N - k + 1), "ket": ket}
+            if vai == "thu_lai":
+                gt["tren"] = "1 − P(Ā) = P(A)"
+        return gt, ("ket" if da_cong_bo else mau), nhan_sach
 
     if manh == "bieu_do_loi_nhuan":
         ds_cot = [
@@ -437,6 +594,8 @@ def sinh_ma_du_phong(kb):
     chon = chon_manh_du_phong(kb)
     manh = chon["manh"]
     nv_list = _nhan_vat_theo_buoc(buoc_list, n)
+    nv_nhan_ds = nhan_nhan_vat(buoc_list, n)
+    vai_ds = vai_tro_cac_buoc(buoc_list, n)
     so_da = _tap_so_dap_an(kb)
 
     dong = ["import kho_manh_svg as km", ""]
@@ -457,15 +616,9 @@ def sinh_ma_du_phong(kb):
         ten_b = str(b.get("nhan") or b.get("tieu_de") or "").strip()
         kn = _cum_khi_noi(kb, buoc_list, i, n)
         nv_fn, nv_mau = nv_list[i]
-        nv_nhan = ("Đọc đề", "Lập hướng", "Giải nhanh", "Chốt đáp án")[min(i, 3)]
-        if nv_fn == "nguoi_que_aha":
-            nv_nhan = "Bứt phá!"
-        elif nv_fn == "nguoi_que_canh_bao":
-            nv_nhan = "Cẩn thận bẫy!"
-        elif nv_fn == "nguoi_que_hoan_ho":
-            nv_nhan = "Xong rồi!"
+        nv_nhan = nv_nhan_ds[i]
 
-        gt_mh, mau_mh, nhan_mh = _gia_tri_mo_hinh_buoc(chon, i, n, ten_b, so_da)
+        gt_mh, mau_mh, nhan_mh = _gia_tri_mo_hinh_buoc(chon, i, n, ten_b, so_da, vai_ds[i])
         hu = "moc" if i == 0 else ("sang" if i == n - 1 else ("no" if i % 2 == 1 else "ve"))
 
         dong.append(

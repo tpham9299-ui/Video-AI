@@ -15,3 +15,16 @@ export function nhanPhuBuoc(nhan: string | undefined | null, j = 0, n = 0): stri
   if (n && j === n - 1) return 'Kết luận';
   return '';
 }
+
+// v102.3 — số bước HIỂN THỊ luôn liên tục từ "BƯỚC 1" sau Intro. Bước nằm trọn trong Intro (bước kế tiếp bắt đầu trước khi
+// Intro bắt đầu tan, G - 0,3 s) không bao giờ lộ trên màn -> không được tính, tránh T1 nhảy thẳng "BƯỚC 2".
+export function soBuocAnTrongIntro(moc: number[], G: number): number {
+  if (!(G > 0)) return 0;
+  let an = 0;
+  for (let j = 0; j + 1 < moc.length; j++) {
+    if (moc[j + 1] <= G - 0.3) an = j + 1;
+    else break;
+  }
+  return an;
+}
+export const soHienBuoc = (i: number, an: number) => Math.max(1, i + 1 - an);

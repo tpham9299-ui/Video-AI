@@ -1,0 +1,37 @@
+{
+ "id": "V1023-NGAYSINH",
+ "mon": "XAC_SUAT",
+ "luong": "thuc_te_xac_suat",
+ "lop": "10",
+ "san_khau_dich": "tu_sinh_svg",
+ "tieu_de": "Nghịch lý ngày sinh: 5 học sinh bốc thẻ",
+ "tieu_de_intro": "5 thẻ có trùng không?",
+ "chu_de": "Quy tắc nhân và biến cố đối",
+ "de_bai": "Có 5 học sinh, mỗi bạn bốc ngẫu nhiên một thẻ (có hoàn lại) từ hộp thẻ đánh số từ 1 đến 365. Tính xác suất để có ít nhất hai bạn bốc trùng số.",
+ "dap_an_cuoi": "481626601/17748900625",
+ "cta": "Bình luận dự đoán của bạn nhé!",
+ "canh": [
+  {"so": 1, "loai": "de_bai", "loi_thoai": "Năm bạn bốc thẻ từ 1 đến 365. Khả năng có hai bạn trùng số là bao nhiêu?", "noi_dung_man_hinh": []},
+  {"so": 2, "loai": "tinh_toan", "loi_thoai": "Bẫy: đếm trực tiếp các trường hợp trùng rất rối, dễ đếm sót.", "noi_dung_man_hinh": ["\\text{đếm trực tiếp: rối}"]},
+  {"so": 3, "loai": "tinh_toan", "loi_thoai": "Dùng biến cố đối: không ai trùng ai. Không gian mẫu là 365 mũ 5.", "noi_dung_man_hinh": ["n(Omega) = 365^5"]},
+  {"so": 4, "loai": "tinh_toan", "loi_thoai": "Theo quy tắc nhân, số cách không trùng là 365 nhân 364 nhân 363 nhân 362 nhân 361.", "noi_dung_man_hinh": ["n(đối) = 365*364*363*362*361"]},
+  {"so": 5, "loai": "dap_an", "loi_thoai": "Vậy xác suất là 481626601/17748900625, tức 481626601 phần 17748900625.", "noi_dung_man_hinh": ["P = 1 - n(đối)/n(Omega) = 481626601/17748900625"]},
+  {"so": 6, "loai": "thu_lai", "loi_thoai": "Thử lại: một trừ xác suất không trùng, khớp kết quả.", "noi_dung_man_hinh": ["1 - P(\\bar{A}) = P(A)"]}
+ ],
+ "tom_tat_3_buoc": [
+  {"chien_thuat": "Biến cố đối", "cong_thuc": "P(A) = 1 - P(\\bar{A})"},
+  {"chien_thuat": "Quy tắc nhân", "cong_thuc": "n(đối) = 365*364*363*362*361"},
+  {"chien_thuat": "Chốt xác suất", "cong_thuc": "P = 481626601/17748900625"}
+ ],
+ "khung4tang": {
+  "de_ghim": [{"id": "k", "nhan": "5 \\text{ học sinh}"}, {"id": "n", "nhan": "\\text{thẻ } 1 \\to 365"}, {"id": "p", "nhan": "P = ?"}],
+  "buoc": [
+   {"canh": 1, "nhan": "Đề bài", "tieu_de": "5 bạn bốc thẻ", "du_kien": ["k", "n"], "the": [{"loai": "chu", "noi_dung": "Có ai trùng số?"}]},
+   {"canh": 2, "khi_noi": "đếm trực tiếp", "nhan": "Bẫy", "tieu_de": "Bẫy: đếm trực tiếp", "the": [{"loai": "chu", "noi_dung": "Đếm trùng rất rối"}]},
+   {"canh": 3, "khi_noi": "dùng biến cố đối", "nhan": "Phân tích", "tieu_de": "Biến cố đối", "the": [{"loai": "cong_thuc", "dong": ["n(Omega) = 365^5"]}]},
+   {"canh": 4, "khi_noi": "theo quy tắc nhân", "nhan": "Tính toán", "tieu_de": "Quy tắc nhân", "the": [{"loai": "cong_thuc", "dong": ["n(đối) = 365*364*363*362*361"]}]},
+   {"canh": 5, "khi_noi": "vậy xác suất", "nhan": "Đáp án", "tieu_de": "Xác suất trùng", "mau": "vang", "du_kien": ["p"], "the": [{"loai": "cong_thuc", "chot": true, "dong": ["P = 481626601/17748900625"]}]},
+   {"canh": 6, "khi_noi": "thử lại", "nhan": "Thử lại", "tieu_de": "Kiểm chứng", "the": [{"loai": "cong_thuc", "dong": ["1 - P(\\bar{A}) = P(A)"]}]}
+  ]
+ }
+}

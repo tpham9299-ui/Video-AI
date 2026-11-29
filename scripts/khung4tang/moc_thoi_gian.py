@@ -104,6 +104,20 @@ def cat_tu(x, toi_da):
         ra = ra[:idx].strip()
     cat = ra.rstrip(" ,.;:·-")
     cat = re.sub(r"(?i)\s+không$", "", cat)   # không để "không" treo cuối (mất vế chia hết)
+    # v102.3: không để cụm gãy nửa chừng ("QUY TẮC NHÂN VÀ BIẾN" <- "... VÀ BIẾN CỐ ĐỐI"): ưu tiên cắt ở ranh giới cụm
+    # (dấu câu / "·" / "và" / "với" / "của") khi phần giữ lại >= 45 % trần; rồi bỏ hư từ treo cuối.
+    if cat and len(cat) < len(x):
+        best = -1
+        for m in re.finditer(r"\s*[,;:·•|]\s*|\s+(?=(?:và|với|của|cho|hay|hoặc|để|khi|trong|VÀ|VỚI|CỦA|CHO|HAY|HOẶC|ĐỂ|KHI|TRONG)\s)", cat):
+            if m.start() >= 0.45 * toi_da:
+                best = m.start()
+        if best > 0:
+            cat = cat[:best]
+        for _ in range(3):
+            moi = re.sub(r"(?i)\s+(?:và|với|của|các|những|cho|là|thì|mà|để|khi|trong|từ|đến|hay|hoặc|nếu|bằng)$", "", cat).rstrip(" ,.;:·-")
+            if moi == cat:
+                break
+            cat = moi
     return cat or tu[0]
 
 
@@ -113,8 +127,15 @@ def che_so(s, so_lo):
     return re.sub(r"\?(?:\s*[/:,.]\s*\?)+", "?", s)
 
 
+def khu_lap_tieu_de(s):
+    """v102.3 (bản đôi khuLapTieuDe ở src/khung4tang/bo_cuc_v93.ts): "Bài toán kéo ống dẫnBài toán kéo ống dẫn" -> một lần."""
+    x = re.sub(r"\s+", " ", str(s or "")).strip()
+    m = re.match(r"^(.{4,}?)\s*\1$", x)
+    return m.group(1).strip() if m else x
+
+
 def tieu_de_vua(s):
-    return chu_sach(s)
+    return chu_sach(khu_lap_tieu_de(s))
 
 
 def _nhan_thi(kb):
@@ -171,7 +192,11 @@ def moc_cau(kb, buoc, so_lo):
         phu = " · ".join(phan[:3])
     elif phu:
         phu = " · ".join(_khu_trung_tag(re.split(r"\s*[·•|]\s*", phu)))
-    hook = chu_sach(che_so(str(kb.get("cau_hook") or ""), so_lo), DAI_HOOK)
+    hook_du = chu_sach(che_so(str(kb.get("cau_hook") or ""), so_lo))
+    hook = cat_tu(hook_du, DAI_HOOK)
+    # v102.3: hook phải trọn câu — cắt mất > 40 % ("...XÁC SUẤT" cụt) thì dùng câu hook chuẩn theo lớp
+    if len(hook_du) > DAI_HOOK and len(hook) < 0.6 * len(hook_du):
+        hook = ""
     if len(hook) < 6:
         ds = HOOK_THEO_LOP.get(lop) or HOOK_THEO_LOP[""]
         hook = ds[int(hashlib.md5(str(kb.get("id") or kb.get("de_bai") or "").encode("utf8")).hexdigest(), 16) % len(ds)]

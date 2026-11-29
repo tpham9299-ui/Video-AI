@@ -1,0 +1,36 @@
+{
+ "id": "V1023-TRU",
+ "mon": "THUC_TE",
+ "luong": "thuc_te_xac_suat",
+ "lop": "10",
+ "san_khau_dich": "tu_sinh_svg",
+ "tieu_de": "Kiến trúc và tối ưu đường đi trên bề mặt hình trụ (Trải phẳng)",
+ "tieu_de_intro": "Kiến bò quanh cột trụ",
+ "chu_de": "Trải phẳng hình trụ",
+ "de_bai": "Một cột trang trí hình trụ cao 12 m, chu vi đáy 10 m. Một con kiến bò trên mặt cột từ điểm A ở chân cột lên điểm B ở đỉnh cột, B nằm đối diện A (lệch nửa vòng). Tìm quãng đường ngắn nhất con kiến phải bò.",
+ "dap_an_cuoi": "13 m",
+ "cta": "Lưu lại để ôn nhé!",
+ "canh": [
+  {"so": 1, "loai": "de_bai", "loi_thoai": "Con kiến muốn bò từ chân cột lên đỉnh cột ở phía đối diện. Đường nào ngắn nhất?", "noi_dung_man_hinh": []},
+  {"so": 2, "loai": "tinh_toan", "loi_thoai": "Bẫy: kiến không thể đi thẳng xuyên qua lòng cột, nó chỉ bò trên mặt ngoài.", "noi_dung_man_hinh": ["\\text{chỉ bò trên mặt}"]},
+  {"so": 3, "loai": "tinh_toan", "loi_thoai": "Mẹo: cắt dọc rồi trải phẳng mặt xung quanh thành hình chữ nhật. Theo Pythagoras, đường chéo dài 13 mét.", "noi_dung_man_hinh": ["d = căn bậc hai ((C/2)^2 + h^2)"]},
+  {"so": 4, "loai": "tinh_toan", "loi_thoai": "Nửa vòng chu vi là 5 mét, chiều cao 12 mét. Theo định lý Pytago, đường chéo bằng căn của 25 cộng 144.", "noi_dung_man_hinh": ["d = căn bậc hai (5^2 + 12^2)"]},
+  {"so": 5, "loai": "dap_an", "loi_thoai": "Vậy quãng đường ngắn nhất là 13 mét.", "noi_dung_man_hinh": ["d_{min} = 13 \\text{ m}"]},
+  {"so": 6, "loai": "ket_luan", "loi_thoai": "Nhớ mẹo trải phẳng mặt trụ nhé. Lưu lại để ôn!", "noi_dung_man_hinh": []}
+ ],
+ "tom_tat_3_buoc": [
+  {"chien_thuat": "Không xuyên cột", "cong_thuc": "\\text{chỉ bò trên mặt}"},
+  {"chien_thuat": "Trải phẳng mặt trụ", "cong_thuc": "d = căn bậc hai ((C/2)^2 + h^2)"},
+  {"chien_thuat": "Thay số", "cong_thuc": "d = 13 \\text{ m}"}
+ ],
+ "khung4tang": {
+  "de_ghim": [{"id": "h", "nhan": "h = 12 \\text{ m}"}, {"id": "c", "nhan": "C = 10 \\text{ m}"}, {"id": "d", "nhan": "\\text{quãng đường } n = ?"}],
+  "buoc": [
+   {"canh": 1, "nhan": "Đề bài", "tieu_de": "Kiến bò quanh cột", "du_kien": ["h", "c"], "the": [{"loai": "chu", "noi_dung": "Đường nào ngắn nhất?"}]},
+   {"canh": 2, "khi_noi": "kiến không thể đi thẳng", "nhan": "Bẫy", "tieu_de": "Bẫy: không xuyên cột", "the": [{"loai": "cong_thuc", "dong": ["\\text{chỉ bò trên mặt}"]}]},
+   {"canh": 3, "khi_noi": "cắt dọc rồi trải phẳng", "nhan": "Trải phẳng", "tieu_de": "Trải phẳng mặt trụ", "the": [{"loai": "cong_thuc", "dong": ["d = căn bậc hai ((C/2)^2 + h^2)"]}]},
+   {"canh": 4, "khi_noi": "nửa vòng chu vi", "nhan": "Tính toán", "tieu_de": "Thay số", "the": [{"loai": "cong_thuc", "dong": ["C/2 = 5, h = 12"]}]},
+   {"canh": 5, "khi_noi": "vậy quãng đường ngắn nhất", "nhan": "Đáp án", "tieu_de": "Đường ngắn nhất", "mau": "vang", "du_kien": ["d"], "the": [{"loai": "cong_thuc", "chot": true, "dong": ["d_{min} = 13 \\text{ m}"]}]}
+  ]
+ }
+}

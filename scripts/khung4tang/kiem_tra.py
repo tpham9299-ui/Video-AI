@@ -69,6 +69,307 @@ def kiem_tra_tex_hop_le(s):
     return True
 
 
+
+# ====================================================================================================================
+# v102.3 — CHUẨN HÓA MÃ THÔ TRƯỚC KHI RENDER (bản đôi: src/chu.ts chuanHoaMaTho)
+#   n(Omega) -> n(\Omega) | n(đối) -> n(\bar{A}) | 365*364 -> 365 \times 364 | "căn bậc hai (5^2 + 12^2)" -> \sqrt{5^2 + 12^2}
+#   phân số số nguyên lớn (tử hoặc mẫu > 10.000) -> \dfrac{481{.}626{.}601}{17{.}748{.}900{.}625}
+# ====================================================================================================================
+_RE_CAN = re.compile(r"(?:căn\s+bậc\s+hai(?:\s+của)?|căn\s+của|căn|sqrt)\s*\(", re.I)
+
+
+def _thay_can(x):
+    """Thay `căn bậc hai (...)` (ngoặc cân bằng, lồng được) -> \\sqrt{...}."""
+    for _ in range(8):
+        m = _RE_CAN.search(x)
+        if not m:
+            break
+        i, sau = m.end(), 1
+        while i < len(x) and sau:
+            if x[i] == "(":
+                sau += 1
+            elif x[i] == ")":
+                sau -= 1
+            i += 1
+        if sau:
+            break
+        x = x[:m.start()] + "\\sqrt{" + x[m.end():i - 1].strip() + "}" + x[i:]
+    return x
+
+
+def nhom_nghin_tex(so):
+    """17748900625 -> 17{.}748{.}900{.}625 (dấu chấm phân cách nghìn kiểu Việt trong KaTeX)."""
+    so = str(so)
+    nhom = []
+    while len(so) > 3:
+        nhom.insert(0, so[-3:])
+        so = so[:-3]
+    nhom.insert(0, so)
+    return "{.}".join(nhom)
+
+
+def chuan_hoa_ma_tho(s):
+    """Chuẩn hóa chuỗi code thô AI viết thành TeX chuẩn (idempotent, không đụng TeX đã đúng)."""
+    if not isinstance(s, str) or not s:
+        return s
+    x = s
+    x = re.sub(r"(?<![\\A-Za-z])Omega\b", r"\\Omega", x)
+    x = re.sub(r"\b([nP])\s*\(\s*(?:đối|doi|biến\s+cố\s+đối|A\s*đối|không\s+A)\s*\)", r"\1(\\bar{A})", x, flags=re.I)
+    x = _thay_can(x)
+    x = re.sub(r"_\{\s*(min|max)\s*\}", r"_{\\\1}", x)
+    x = re.sub(r"\b([nP]\([^()]*\))\s*/\s*([nP]\([^()]*\))", r"\\dfrac{\1}{\2}", x)
+    x = re.sub(r"(?<=[\w)}\]²³])\s*\*\s*(?=[\w(\\{])", r" \\times ", x)
+
+    def _ps(m):
+        a, b = m.group(1), m.group(2)
+        if max(int(a), int(b)) <= 10000:
+            return m.group(0)
+        return "\\dfrac{%s}{%s}" % (nhom_nghin_tex(a), nhom_nghin_tex(b))
+    x = re.sub(r"(?<![\w{.,])(\d+)\s*/\s*(\d+)(?![\d.,])", _ps, x)
+    return re.sub(r"[ \t]{2,}", " ", x)
+
+
+def xap_xi_phan_so(dap_an):
+    """Phân số tử/mẫu > 10.000 -> (giá trị, "0,0271", "2,71") ; ngược lại None."""
+    t = str(dap_an or "").replace("{.}", "").replace("\\,", "")
+    m = re.search(r"\\d?frac\{(\d+)\}\{(\d+)\}", t) or re.search(r"(\d+)\s*/\s*(\d+)", t)
+    if not m or not int(m.group(2)) or max(int(m.group(1)), int(m.group(2))) <= 10000:
+        return None
+    v = int(m.group(1)) / int(m.group(2))
+    return v, ("%.4f" % v).replace(".", ","), ("%.2f" % (v * 100)).replace(".", ",")
+
+
+# ====================================================================================================================
+# v102.3 — SƯ PHẠM HÌNH ↔ TIẾNG: không lộ đáp án sớm, thẻ Tính toán đủ "thay số = kết quả", ô ghim đúng biến, xấp xỉ
+# (0 API, tất định; chạy trong chuanbi.py ngay sau va_cu_phap_tex_kb, trước Cửa 1 cong_loc_som)
+# ====================================================================================================================
+_RE_TACH_CAU = re.compile(r"(?<=[.!?…])\s+")
+
+
+def _vai_tro(b, i, n):
+    try:
+        import du_phong_t2
+        return du_phong_t2.vai_tro_buoc(b, i, n)
+    except Exception:
+        txt = (str((b or {}).get("nhan") or "") + " " + str((b or {}).get("tieu_de") or "")).lower()
+        if re.search(r"đáp án|kết luận|chốt|kết quả", txt) or i == n - 1:
+            return "dap_an"
+        return "tinh_toan" if re.search(r"tính|thay số|áp dụng", txt) else "phan_tich"
+
+
+def so_lo_dap_an(kb):
+    """Các số của đáp án KHÔNG có sẵn trong đề (kèm bản xấp xỉ % / thập phân của phân số lớn)."""
+    da = str(kb.get("dap_an_cuoi") or kb.get("dap_an") or "")
+    de = str(kb.get("de_bai") or "")
+    ra = []
+    for x in re.findall(r"\d+(?:[.,]\d+)?", da.replace("{,}", ",")):
+        if (len(x) >= 2 or "," in x) and not re.search(r"(?<![\d.,])" + re.escape(x) + r"(?![\d.,])", de) and x not in ra:
+            ra.append(x)
+    xx = xap_xi_phan_so(da)
+    if xx:
+        ra += [xx[2], xx[1]]
+    return ra
+
+
+def _co_so(van, ds_so):
+    van = str(van or "").replace("{,}", ",").replace("{.}", "")
+    return any(re.search(r"(?<![\d.,])" + re.escape(x) + r"(?![\d]|[.,]\d)", str(van or "")) for x in ds_so)
+
+
+def _chi_so_canh(kb, so):
+    for i, c in enumerate(kb.get("canh") or []):
+        if isinstance(c, dict) and (c.get("so") == so or str(c.get("so")) == str(so)):
+            return i
+    return None
+
+
+def _tach_ve(line):
+    """'d_{min} = 13 \\text{ m}' -> ('d_{min}', '13 \\text{ m}') ; không có '=' -> (None, None)."""
+    phan = [p.strip() for p in re.split(r"(?<![<>!\\])=(?!=)", str(line or ""))]
+    if len(phan) < 2 or not phan[0] or not phan[-1]:
+        return None, None
+    return phan[0], phan[-1]
+
+
+def _goc_bien(lhs):
+    """'d_{\\min}' / 'd_{min}' / 'd' -> 'd' ; 'n(\\bar{A})' -> 'n' ; 'P(A)' -> 'P'."""
+    m = re.match(r"\s*\\?([A-Za-z]+)", str(lhs or ""))
+    return m.group(1) if m else ""
+
+
+def _the_chot(k4):
+    for b in reversed(k4.get("buoc") or []):
+        for th in (b or {}).get("the") or []:
+            if isinstance(th, dict) and th.get("chot") and th.get("dong"):
+                return th["dong"][0]
+    return None
+
+
+def chan_lo_dap_an_som(kb):
+    """Lời thoại các cảnh TRƯỚC bước Tính toán / Đáp án không được đọc kết quả cuối (vd "đường chéo dài 13 mét" ở bước
+    Trải phẳng): bỏ câu lộ số (giữ phần còn lại của cảnh). Trả danh sách sửa."""
+    k4 = kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {}
+    canh = [c for c in (kb.get("canh") or []) if isinstance(c, dict)]
+    so = so_lo_dap_an(kb)
+    if not so or not canh:
+        return []
+    buoc = [b for b in (k4.get("buoc") or []) if isinstance(b, dict)]
+    n = len(buoc)
+    i_dap = next((i for i, c in enumerate(canh) if re.search(r"dap_an|ket_qua", str(c.get("loai") or ""))), len(canh))
+    # cảnh Tính toán cuối cùng trước Đáp án là nơi ĐẦU TIÊN được nói kết quả
+    tinh = [_chi_so_canh(kb, b.get("canh")) for j, b in enumerate(buoc) if _vai_tro(b, j, n) == "tinh_toan"]
+    tinh = [ic for ic in tinh if ic is not None and ic < i_dap]
+    i_cong = max(tinh) if tinh else i_dap
+    sua = []
+    for i, c in enumerate(canh[:i_cong]):
+        loi = str(c.get("loi_thoai") or "")
+        if not _co_so(loi, so):
+            continue
+        cau = [x for x in _RE_TACH_CAU.split(loi) if x.strip()]
+        giu = [x for x in cau if not _co_so(x, so)]
+        if giu and len(giu) < len(cau):
+            c["loi_thoai"] = " ".join(giu)
+            sua.append("canh %s: bỏ câu lộ đáp án trước bước Tính toán" % c.get("so", i + 1))
+    return sua
+
+
+def bo_sung_the_tinh_toan(kb):
+    """Bước Tính toán cuối PHẢI có thẻ "biến = biểu thức thay số = kết quả" (vd d_{\\min} = \\sqrt{5^2 + 12^2} = 13 \\text{ m}),
+    không chỉ liệt kê lại giả thiết rồi nhảy sang màn Đáp án. Lời đọc cảnh đó nói luôn kết quả."""
+    k4 = kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {}
+    buoc = [b for b in (k4.get("buoc") or []) if isinstance(b, dict)]
+    n = len(buoc)
+    so = so_lo_dap_an(kb)
+    chot = _the_chot(k4)
+    da = str(kb.get("dap_an_cuoi") or "").strip()
+    # chỉ khi lời đọc nói được kết quả gọn (đáp án không phải phân số / TeX) -> thẻ và giọng cùng công bố, không lộ sớm
+    if not buoc or not so or not chot or not da or re.search(r"/|\\", da):
+        return []
+    lhs_c, rhs_c = _tach_ve(chot)
+    if not lhs_c:
+        return []
+    ds_tinh = [j for j, b in enumerate(buoc) if _vai_tro(b, j, n) == "tinh_toan"]
+    if not ds_tinh:
+        return []
+    bt = buoc[ds_tinh[-1]]
+    dong_bt = [d for th in (bt.get("the") or []) if isinstance(th, dict) for d in (th.get("dong") or [])]
+    if any(_co_so(d, so) for d in dong_bt):
+        return []
+    ic = _chi_so_canh(kb, bt.get("canh"))
+    nguon = list(dong_bt)
+    if ic is not None:
+        nguon += [x for x in (kb["canh"][ic].get("noi_dung_man_hinh") or []) if isinstance(x, str)]
+    for c in kb.get("canh") or []:
+        if isinstance(c, dict) and re.search(r"dap_an|ket_qua", str(c.get("loai") or "")):
+            nguon += [x for x in (c.get("noi_dung_man_hinh") or []) if isinstance(x, str)]
+    thay = None
+    for d in nguon:
+        lhs, _ = _tach_ve(d)
+        if lhs and _goc_bien(lhs) == _goc_bien(lhs_c) and re.search(r"\d", d) and re.search(r"\\sqrt|\^|\+|\\times|\\dfrac|\\frac|·|×", d):
+            thay = d
+            break
+    if not thay:
+        return []
+    giua = [p.strip() for p in re.split(r"(?<![<>!\\])=(?!=)", thay)][1:]
+    giua = [p for p in giua if p and not _co_so(p, so)]
+    if not giua:
+        return []
+    dong = "%s = %s = %s" % (lhs_c, " = ".join(giua), rhs_c)
+    bt.setdefault("the", []).append({"loai": "cong_thuc", "dong": [dong]})
+    if ic is not None:
+        nd = kb["canh"][ic].get("noi_dung_man_hinh")
+        if isinstance(nd, list):
+            kb["canh"][ic]["noi_dung_man_hinh"] = [dong if x == thay else x for x in nd]
+        loi = str(kb["canh"][ic].get("loi_thoai") or "").rstrip()
+        if loi and not _co_so(loi, so):
+            kb["canh"][ic]["loi_thoai"] = re.sub(r"[.!…]*$", "", loi) + ", tức là " + da + "."
+    return ["bước '%s': thêm thẻ thay số = kết quả" % (bt.get("nhan") or bt.get("tieu_de"))]
+
+
+def sua_bien_o_ghim(kb):
+    """Ô ghim "\\text{quãng đường } n = ?" (biến tự bịa) -> biến của lời giải ("d_{\\min} = ?") hoặc "Quãng đường = ?"."""
+    k4 = kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {}
+    chot = _the_chot(k4)
+    lhs_c = _tach_ve(chot)[0] if chot else None
+    de = str(kb.get("de_bai") or "")
+    sua = []
+    for d in k4.get("de_ghim") or []:
+        if not isinstance(d, dict) or "?" not in str(d.get("nhan") or ""):
+            continue
+        lhs = str(d["nhan"]).split("=")[0]
+        chu = " ".join(re.findall(r"\\text\{([^{}]*)\}", lhs)).strip() or re.sub(r"\\[A-Za-z]+|[{}_^]", " ", lhs)
+        chu = re.sub(r"\b[A-Za-z]\b", " ", chu)
+        chu = re.sub(r"\s+", " ", chu).strip()
+        bien = re.sub(r"\\text\{[^{}]*\}", " ", lhs)
+        bien_ds = re.findall(r"(?<![\\A-Za-z])([A-Za-z])(?![A-Za-z])", bien)
+        if not chu or not re.search(r"[À-ỹ]|[a-z]{3,}", chu) or not bien_ds:
+            continue
+        v = bien_ds[0]
+        if lhs_c and _goc_bien(lhs_c) == v:
+            continue
+        if re.search(r"(?<![A-Za-zÀ-ỹ])" + v + r"(?![A-Za-zÀ-ỹ])", de):
+            continue
+        moi = (lhs_c + " = ?") if lhs_c and _goc_bien(lhs_c) != "P" else (chu[:1].upper() + chu[1:] + " = ?")
+        sua.append("ô ghim '%s' -> '%s'" % (d["nhan"], moi))
+        d["nhan"] = moi
+    return sua
+
+
+def bo_sung_xap_xi_dap_an(kb):
+    """Đáp án phân số khổng lồ (481626601/17748900625) -> mọi dòng chốt / cảnh đáp án / tóm tắt hiện thêm "\\approx 2{,}71\\%"."""
+    xx = xap_xi_phan_so(kb.get("dap_an_cuoi") or kb.get("dap_an"))
+    if not xx:
+        return []
+    duoi = " \\approx %s\\%%" % xx[2].replace(",", "{,}")
+
+    def them(line):
+        if not isinstance(line, str) or re.search(r"\\approx|≈", line):
+            return line
+        t = line.replace("{.}", "")
+        return line + duoi if xap_xi_phan_so(t) else line
+    sua = 0
+    k4 = kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {}
+    for b in k4.get("buoc") or []:
+        for th in (b or {}).get("the") or []:
+            if isinstance(th, dict) and isinstance(th.get("dong"), list):
+                moi = [them(x) for x in th["dong"]]
+                sua += moi != th["dong"]
+                th["dong"] = moi
+    for c in kb.get("canh") or []:
+        if isinstance(c, dict) and isinstance(c.get("noi_dung_man_hinh"), list):
+            moi = [them(x) for x in c["noi_dung_man_hinh"]]
+            sua += moi != c["noi_dung_man_hinh"]
+            c["noi_dung_man_hinh"] = moi
+    for d in kb.get("tom_tat_3_buoc") or []:
+        if isinstance(d, dict) and isinstance(d.get("cong_thuc"), str):
+            moi = them(d["cong_thuc"])
+            sua += moi != d["cong_thuc"]
+            d["cong_thuc"] = moi
+    return ["thêm xấp xỉ %s%% cho %d ô đáp án" % (xx[2], sua)] if sua else []
+
+
+def dap_an_hien_xap_xi(dap_hien):
+    """Ô đáp án / Outro: "481626601/17748900625" -> "\\dfrac{481{.}626{.}601}{17{.}748{.}900{.}625} \\approx 2{,}71\\%"."""
+    s = str(dap_hien or "")
+    xx = xap_xi_phan_so(s)
+    if not xx or re.search(r"\\approx|≈", s):
+        return s
+    return chuan_hoa_ma_tho(s) + " \\approx %s\\%%" % xx[2].replace(",", "{,}")
+
+
+def chuan_hoa_su_pham_kb(kb):
+    """Gói 4 bước v102.3 (thứ tự cố định). Trả danh sách sửa để in nhật ký."""
+    if not isinstance(kb, dict):
+        return []
+    ra = []
+    for f in (sua_bien_o_ghim, bo_sung_xap_xi_dap_an, chan_lo_dap_an_som, bo_sung_the_tinh_toan):
+        try:
+            ra += f(kb)
+        except Exception as e:   # không bao giờ chặn tuyến dựng
+            ra.append("%s lỗi: %s" % (f.__name__, str(e)[:80]))
+    return ra
+
+
 def va_cu_phap_tex(s):
     """Tiền xử lý vá lỗi TeX thuần code chạy TRƯỚC kiểm duyệt TEX_LENH_CUT (bản đôi suaCuPhapTex_ trong KiemTraHinh.gs):
       - Cân bằng ngoặc { } cho các lệnh phổ biến (\\text{, \\textbf{, \\mathrm{, \\overline{...)
@@ -148,12 +449,15 @@ def va_cu_phap_tex_kb(kb):
         return kb
 
     def sua(obj, key):
-        if isinstance(obj, dict) and isinstance(obj.get(key), str) and re.search(r"[\\{}^_$]", obj[key]):
-            obj[key] = va_cu_phap_tex(obj[key])
+        if isinstance(obj, dict) and isinstance(obj.get(key), str):
+            obj[key] = chuan_hoa_ma_tho(obj[key])   # v102.3: n(Omega), *, căn bậc hai (...), phân số lớn
+            if re.search(r"[\\{}^_$]", obj[key]):
+                obj[key] = va_cu_phap_tex(obj[key])
 
     def sua_mang(arr):
         if not isinstance(arr, list):
             return arr
+        arr = [chuan_hoa_ma_tho(x) if isinstance(x, str) else x for x in arr]
         return [va_cu_phap_tex(x) if isinstance(x, str) and re.search(r"[\\{}^_$]", x) else x for x in arr]
 
     for c in kb.get("canh") or []:

@@ -212,6 +212,11 @@ def so_chu_sang_so(text):
     while i < len(tu):
         w = tu[i]
         sach = w.lower().strip(",.;:!?")
+        # v102.3: "phần trăm năm bạn" không phải "phần 105" — "trăm" ngay sau "phần" là đơn vị phần trăm
+        if sach == "trăm" and ra and ra[-1].lower().strip(",.;:!?") == "phần":
+            ra.append(w)
+            i += 1
+            continue
         if sach not in TU_SO or w.lower() != sach and i + 1 < len(tu) and False:
             ra.append(w)
             i += 1
@@ -2002,6 +2007,9 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
 
     dap_an = str(kb.get("dap_an_cuoi") or kb.get("dap_an") or "")
     so_dap = re.findall(r"\d+(?:[.,]\d+)?", dap_an)
+    _xx = __import__("khung4tang.kiem_tra", fromlist=["x"]).xap_xi_phan_so(dap_an)
+    if _xx:   # v102.3: giọng đọc công bố bằng bản xấp xỉ "2,71 phần trăm" -> vẫn dò đúng mốc công bố
+        so_dap += [_xx[2], _xx[1]]
     de_txt = str(kb.get("de_bai") or "")
     so_lo = [x for x in so_dap if not re.search(r"(?<![\d.,])" + re.escape(x) + r"(?![\d.,])", de_txt)]
     cac_canh = [c for c in (kb.get("canh") or []) if isinstance(c, dict)]
@@ -2137,7 +2145,7 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
             the.sort(key=lambda x: x["t"])
         # bước cuối: thẻ đáp số giữ tới Outro (không còn khoảng trống giữa bước cuối và màn kết)
         if j == nb - 1 and so_dap and not any(any(sd in json.dumps(x, ensure_ascii=False) for sd in so_dap) for x in the):
-            the.append({"loai": "chu", "nhan": "Đáp số", "noi_dung": v99_k4.chon_dap_an_hien(kb), "t": round(min(tran, max(vao, the[-1]["t"] + 1.2 if the else vao)), 3)})
+            the.append({"loai": "chu", "nhan": "Đáp số", "noi_dung": __import__("khung4tang.kiem_tra", fromlist=["x"]).dap_an_hien_xap_xi(v99_k4.chon_dap_an_hien(kb)), "t": round(min(tran, max(vao, the[-1]["t"] + 1.2 if the else vao)), 3)})
         if not the:
             the.append({"loai": "chu", "noi_dung": cat_nhan(str(b.get("tieu_de") or b.get("nhan") or ""), 60), "t": round(vao, 3)})
         if j == nb - 1:
@@ -3696,11 +3704,28 @@ def main():
         if isinstance(c, dict) and isinstance(c.get("loi_thoai"), str):
             c["loi_thoai"] = re.sub(r"(kênh|theo dõi|đăng ký)\s+(?:Tư duy Xác suất|Tư duy Toán|Toán Thầy Trí)\b",
                                      lambda m: m[1] + " " + TEN_THUONG_HIEU, c["loi_thoai"], flags=re.I)
+        # v102.3: một cách gọi thuật ngữ (Py-ta-go) + phân số khổng lồ đọc gọn "xấp xỉ 2,71%" (phụ đề = TTS, không lặp số)
+        if isinstance(c, dict) and isinstance(c.get("loi_thoai"), str):
+            c["loi_thoai"] = tu_dien_doc_toan.rut_gon_so_khong_lo(tu_dien_doc_toan.thong_nhat_thuat_ngu(c["loi_thoai"]))
     import khung4tang_v96 as router
     # Tự vá lỗi cú pháp TeX cắt cụt & đồng bộ đáp số cho cảnh dap_an bằng code thuần trước Cổng lọc sớm
     if not kb.get("hinh_phang_chuan"):
         router.va_cu_phap_tex_kb(kb)
         router.dong_bo_dap_so_canh_dap_an(kb)
+        # v102.3: ô ghim đúng biến, xấp xỉ đáp án lớn, không lộ đáp án trước bước Tính toán, thẻ "thay số = kết quả"
+        for _s in router.chuan_hoa_su_pham_kb(kb):
+            print("v102.3 sư phạm:", _s)
+    # v102.3: Xác suất dạng ngày sinh / bốc thẻ k lượt có hoàn lại (1..N, N lớn) -> T2 là dãy ô quy tắc nhân đổi theo từng bước
+    # (trước đây suy ra lưới thẻ "chọn 2 trong 40" + n(Ω) = C²₄₀ sai đề, 2 icon đứng yên suốt video).
+    _k4_xs = kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {}
+    if str(kb.get("mon") or "").upper() == "XAC_SUAT" and not ((_k4_xs.get("tu_sinh") or {}).get("ma")):
+        try:
+            import du_phong_t2
+            if du_phong_t2.chon_manh_du_phong(kb).get("manh") == "o_quy_tac_nhan":
+                _kq_qtn = du_phong_t2.cuu_kb_t2(kb)
+                print("v102.3 T2 Xác suất: dãy ô quy tắc nhân (%d lớp, 0 API)" % _kq_qtn.get("so_lop", 0))
+        except Exception as _e_qtn:   # noqa: BLE001
+            print("⚠ v102.3 dãy ô quy tắc nhân lỗi:", str(_e_qtn)[:160])
     # Cổng lọc sớm (Pre-flight Gate) trước TTS / bundle / render — chỉ áp dụng Khung4Tang ngắn (THUC_TE / XAC_SUAT),
     # tự bỏ qua HINH_PHANG, HINH_KHONG_GIAN và video -10P.
     khuon_goi_y = (suy_khuon(kb) or {}).get("khuon") or ""
@@ -4113,7 +4138,8 @@ def main():
         "kieu_video": str(kb.get("kieu_video") or ""),
         "tieuDe": str(kb.get("tieu_de") or kb.get("chu_de") or ""),
         "hook": str(kb.get("hook") or ""),
-        "dapAn": v99_k4.chon_dap_an_hien(kb),   # v102: giữ tham số `a` của đáp án (2a/√11, 0,603a) trên ô đáp án + Outro
+        # v102: giữ tham số `a` của đáp án (2a/√11, 0,603a); v102.3: phân số khổng lồ hiện kèm "≈ 2,71%"
+        "dapAn": __import__("khung4tang.kiem_tra", fromlist=["x"]).dap_an_hien_xap_xi(v99_k4.chon_dap_an_hien(kb)),
         "lop": str(kb.get("lop") or ""),
         "fps": FPS,
         "tongFrame": bat_dau,

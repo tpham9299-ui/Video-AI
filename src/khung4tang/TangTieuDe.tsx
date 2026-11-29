@@ -5,7 +5,7 @@ import {chuanTieuDe, inHoaGiuToan} from '../chu';
 import {emRa, kep01} from '../3d-vector/toan3d';
 import {BuocGiai} from './kieu';
 import {ChuTron} from './ChuTron';
-import {nhanPhuBuoc} from './nhan_buoc';
+import {nhanPhuBuoc, soHienBuoc} from './nhan_buoc';
 
 const NOI = '#0E1014';
 
@@ -35,15 +35,15 @@ function Mot({b, so, tong, mau, a, lech}: {b: BuocGiai; so: number; tong: number
 export const RA_TIEU_DE = 6 / 30;
 export const VAO_TIEU_DE = 8 / 30;
 
-export const TangTieuDe: React.FC<{buoc: BuocGiai[]; i: number; t: number; mau: (b: BuocGiai) => string}> = ({buoc, i, t, mau}) => {
+export const TangTieuDe: React.FC<{buoc: BuocGiai[]; i: number; t: number; mau: (b: BuocGiai) => string; an?: number}> = ({buoc, i, t, mau, an = 0}) => {
   if (i < 0) return null;
   const b = buoc[i];
   const truoc = i > 0 ? buoc[i - 1] : null;
   const dt = t - b.t;
   if (truoc && dt < RA_TIEU_DE) {
     const ra = kep01(dt / RA_TIEU_DE);
-    return <Mot b={truoc} so={i} tong={buoc.length} mau={mau(truoc)} a={1 - ra} lech={-16 * emRa(ra)} />;
+    return <Mot b={truoc} so={soHienBuoc(i - 1, an)} tong={buoc.length - an} mau={mau(truoc)} a={1 - ra} lech={-16 * emRa(ra)} />;
   }
   const vao = i === 0 ? emRa(t / 0.4) : emRa((dt - RA_TIEU_DE) / VAO_TIEU_DE);
-  return <Mot b={b} so={i + 1} tong={buoc.length} mau={mau(b)} a={vao} lech={i === 0 ? 0 : 16 * (1 - vao)} />;
+  return <Mot b={b} so={soHienBuoc(i, an)} tong={buoc.length - an} mau={mau(b)} a={vao} lech={i === 0 ? 0 : 16 * (1 - vao)} />;
 };

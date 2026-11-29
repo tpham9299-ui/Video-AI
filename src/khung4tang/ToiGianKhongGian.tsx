@@ -34,16 +34,16 @@ function DongTieuDe({b, so, mau, a, lech}: {b: BuocGiai; so: number; mau: string
   );
 }
 
-export const TieuDeMotDong: React.FC<{buoc: BuocGiai[]; i: number; t: number; mau: (b: BuocGiai) => string}> = ({buoc, i, t, mau}) => {
+export const TieuDeMotDong: React.FC<{buoc: BuocGiai[]; i: number; t: number; mau: (b: BuocGiai) => string; an?: number}> = ({buoc, i, t, mau, an = 0}) => {
   if (i < 0) return null;
   const b = buoc[i], truoc = i > 0 ? buoc[i - 1] : null;
   const dt = t - b.t;
   if (truoc && dt < RA_TIEU_DE) {
     const ra = kep01(dt / RA_TIEU_DE);
-    return <DongTieuDe b={truoc} so={i} mau={mau(truoc)} a={1 - ra} lech={-10 * emRa(ra)} />;
+    return <DongTieuDe b={truoc} so={Math.max(1, i - an)} mau={mau(truoc)} a={1 - ra} lech={-10 * emRa(ra)} />;
   }
   const vao = i === 0 ? emRa(t / 0.4) : emRa((dt - RA_TIEU_DE) / VAO_TIEU_DE);
-  return <DongTieuDe b={b} so={i + 1} mau={mau(b)} a={vao} lech={i === 0 ? 0 : 10 * (1 - vao)} />;
+  return <DongTieuDe b={b} so={Math.max(1, i + 1 - an)} mau={mau(b)} a={vao} lech={i === 0 ? 0 : 10 * (1 - vao)} />;
 };
 
 /* ---------------- T3: một khối công thức ---------------- */

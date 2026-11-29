@@ -147,9 +147,39 @@ export function inHoaGiuToan(s: string): string {
   return String(s ?? '').split(/(\s+)/).map((w) => (/[\d=<>/^²³π'()·×÷−+√⋮;]/.test(w) || /^[a-zA-Z]$/.test(w) || /^(cm|mm|m|km|kg|g|dm|ha|m²|m³|cm²|cm³)[.,:;!?]?$/.test(w) ? w : w.toUpperCase())).join('');
 }
 
+// v102.3 — bản đôi của scripts/khung4tang/kiem_tra.py chuan_hoa_ma_tho (test so khớp: scripts/test_v102_3.mjs).
+// n(Omega) -> n(\Omega) | n(đối) -> n(\bar{A}) | 365*364 -> 365 \times 364 | "căn bậc hai (…)" -> \sqrt{…} |
+// phân số số nguyên lớn (> 10.000) -> \dfrac{481{.}626{.}601}{17{.}748{.}900{.}625}. Idempotent.
+export const nhomNghinTex = (so: string): string => so.replace(/\B(?=(\d{3})+(?!\d))/g, '{.}');
+const RE_CAN = /(?:căn\s+bậc\s+hai(?:\s+của)?|căn\s+của|căn|sqrt)\s*\(/i;
+export function chuanHoaMaTho(s: string): string {
+  if (typeof s !== 'string' || !s) return s;
+  let x = s.replace(/(^|[^\\A-Za-z])Omega(?![A-Za-z0-9_])/g, '$1\\Omega');
+  x = x.replace(/(^|[^\wÀ-ỹ])([nP])\s*\(\s*(?:đối|doi|biến\s+cố\s+đối|A\s*đối|không\s+A)\s*\)/gi, '$1$2(\\bar{A})');
+  for (let k = 0; k < 8; k++) {
+    const m = RE_CAN.exec(x);
+    if (!m) break;
+    let i = m.index + m[0].length, sau = 1;
+    while (i < x.length && sau) {
+      if (x[i] === '(') sau++;
+      else if (x[i] === ')') sau--;
+      i++;
+    }
+    if (sau) break;
+    x = x.slice(0, m.index) + '\\sqrt{' + x.slice(m.index + m[0].length, i - 1).trim() + '}' + x.slice(i);
+  }
+  x = x.replace(/_\{\s*(min|max)\s*\}/g, '_{\\$1}');
+  x = x.replace(/(^|[^\wÀ-ỹ])([nP]\([^()]*\))\s*\/\s*([nP]\([^()]*\))/g, '$1\\dfrac{$2}{$3}');
+  x = x.replace(/([\w)}\]²³])\s*\*\s*(?=[\w(\\{])/g, '$1 \\times ');
+  x = x.replace(/(^|[^\w{.,])(\d+)\s*\/\s*(\d+)(?![\d.,])/g, (m0, a: string, tu: string, mau: string) =>
+    Math.max(Number(tu), Number(mau)) <= 10000 ? m0 : `${a}\\dfrac{${nhomNghinTex(tu)}}{${nhomNghinTex(mau)}}`);
+  return x.replace(/[ \t]{2,}/g, ' ');
+}
+
 export function chuanTex(s: unknown): string {
   let x = typeof s === 'string' ? s : s === null || s === undefined ? '' : String(s);
   x = khoiPhucEscape(x);
+  x = chuanHoaMaTho(x);
   x = x.replace(/\\\\(?=[a-zA-Z])/g, '\\');            // "\\frac" (thừa một lớp escape) -> "\frac"
   x = x.replace(/(^|[^\\])\\:?\s*\\(?=\d)/g, '$1\\vdots ');   // "120\:\4" (lệnh \vdots bị mất chữ) -> "120 \vdots 4"
   if (/\\[a-zA-Z]|[_^{]/.test(x)) x = x.replace(/⋮/g, ' \\vdots ');

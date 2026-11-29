@@ -14,13 +14,14 @@ import {NenKhiQuyen} from './NenKhiQuyen';
 import {layTheme, xungNhip} from './nen_v99';
 import {SanKhauTuSinh} from '../sankhau2d/SanKhauTuSinh';
 import {TangTieuDe} from './TangTieuDe';
+import {soBuocAnTrongIntro} from './nhan_buoc';
 import {TangTheGiai} from './TangTheGiai';
 import {ThanhDe} from './ThanhDe';
 import {boCuc4Tang, LE_ND, RONG_ND, Vung} from './vung';
 import {BuocGiai, Khung4TangVao, MocCau} from './kieu';
 import {docDoiChieu} from './doi_chieu';
 import {DoiChieu2Cot} from './DoiChieu';
-import {giayIntro, INTRO_SAN, IntroMocCau, raIntro} from './IntroMocCau';
+import {giayIntro, INTRO_SAN, IntroMocCau, khungHetIntro, raIntro, raThanBai} from './IntroMocCau';
 import {emRa, kep01} from '../3d-vector/toan3d';
 import {SanKhau2D} from '../sankhau2d/SanKhau2D';
 import {SanKhauKhongGian} from '../khonggian/SanKhauKhongGian';
@@ -175,6 +176,9 @@ export const Khung4Tang: React.FC<Khung4TangVao> = (p) => {
   }, [p.mocCau, p.khongGian, p.cau, buoc]);
   const G = giayIntro(mocCau, tong);
   const ra = raIntro(t, G);
+  const raThan = raThanBai(t, G);   // v102.3: độ hiện của thân bài (0 suốt lúc chữ Intro còn)
+  // v102.3: bước bị Intro che trọn không được đếm -> T1 luôn bắt đầu "BƯỚC 1" khớp cảnh đầu tiên sau Intro
+  const anIntro = useMemo(() => soBuocAnTrongIntro(buoc.map((b) => b.t), G), [buoc, G]);
   // v99.5: chuyển hồi mượt (CHỈ hiệu ứng hình trong khung có sẵn, không đổi mốc): Intro -> Thân bài = lò xo 10 khung (scale 0.96 -> 1 + trượt lên);
   // Thân bài -> Outro = 9 khung cuối thu nhẹ (scale 1 -> 0.97, trượt lên, mờ bớt) để Outro (tự vào mượt ở Video.tsx) tiếp nối.
   const khungG = Math.round(G * fps);
@@ -183,7 +187,7 @@ export const Khung4Tang: React.FC<Khung4TangVao> = (p) => {
   const thoatE = thoat * thoat * (3 - 2 * thoat);
   const chuyenHoi: React.CSSProperties = {
     transform: `translateY(${(1 - Math.min(1, vaoThan)) * 16 - 10 * thoatE}px) scale(${(0.96 + 0.04 * Math.min(1, vaoThan)) * (1 - 0.03 * thoatE)})`,
-    transformOrigin: '50% 50%', opacity: ra * (1 - 0.65 * thoatE),
+    transformOrigin: '50% 50%', opacity: raThan * (1 - 0.65 * thoatE),
   };
   const lechMay = G > 0 && t < G ? {k: 1 + 0.35 * (1 - emRa(t / 1.6)), n: 32 * (1 - emRa(t / 2.2))} : undefined;
   // v97 tối giản: trong Intro sân khấu cao 883 px thu về đúng ô INTRO_SAN (scale 648/883, neo tâm) rồi giãn ra khi trượt về T2
@@ -263,7 +267,7 @@ export const Khung4Tang: React.FC<Khung4TangVao> = (p) => {
       <div style={chuyenHoi}>
         <Tang ten="t1" v={bc.t1} rong={bc.rong} le={bc.le}>
           <KhoaThuongHieu viTri="dau" mon={p.mon ?? (toiGian ? "HINH_KHONG_GIAN" : undefined)} />
-          <div style={{position: 'absolute', inset: '24px 0 0'}}>{toiGian ? <TieuDeMotDong buoc={buoc} i={i} t={t} mau={mauBuoc} /> : <TangTieuDe buoc={buoc} i={i} t={t} mau={mauB} />}</div>
+          <div style={{position: 'absolute', inset: '24px 0 0'}}>{toiGian ? <TieuDeMotDong buoc={buoc} i={i} t={t} mau={mauBuoc} an={anIntro} /> : <TangTieuDe buoc={buoc} i={i} t={t} mau={mauB} an={anIntro} />}</div>
         </Tang>
       </div>
       <Tang ten="t2" v={{y: yT2, h: bc.t2.h}} rong={bc.rong} le={bc.le} co={coT2}>
@@ -298,10 +302,15 @@ export const Khung4Tang: React.FC<Khung4TangVao> = (p) => {
             <ThanhDe ds={p.deGhim || []} buoc={buoc} i={i} t={t} cao={bc.t4.h} dapAn={p.dapAn} tChot={p.tCongBo ?? p.tChot} />
           </Tang>
         )}
-        {cauNay && ra > 0.5 ? <PhuDeMotDong cau={cauNay} t={t} y={toiGian ? VUNG_TOI_GIAN.phuDe : Math.min(t3.y + t3.h + 6, bc.t4.y - 52)} mau={mauNhan} /> : null}
+        {cauNay && raThan > 0.5 ? <PhuDeMotDong cau={cauNay} t={t} y={toiGian ? VUNG_TOI_GIAN.phuDe : Math.min(t3.y + t3.h + 6, bc.t4.y - 52)} mau={mauNhan} /> : null}
       </div>
       <KhoaThuongHieu viTri="nuoc" />
-      {G > 0 && t < G && mocCau ? <IntroMocCau m={mocCau} t={t} G={G} /> : null}
+      {/* v102.3: lớp Intro có from/durationInFrames riêng, gỡ hẳn ở G - 0,3 s đúng lúc thân bài bắt đầu hiện (không 2 lớp chữ đè nhau) */}
+      {G > 0 && mocCau ? (
+        <Sequence from={0} durationInFrames={khungHetIntro(G, fps)} layout="none" name="Intro móc câu">
+          <IntroMocCau m={mocCau} t={t} G={G} />
+        </Sequence>
+      ) : null}
     </AbsoluteFill>
   );
 };

@@ -115,6 +115,64 @@ def _thay_phan_so_chua_can(s):
     return s
 
 
+# ---------------------------------------------------------------- v102.3: thuật ngữ nhất quán + số khổng lồ đọc gọn
+# Một video chỉ dùng MỘT cách đọc cho cùng thuật ngữ (lời thoại -> phụ đề + TTS). Thêm cặp mới ở đây.
+THUAT_NGU_THONG_NHAT = (
+    (re.compile(r"\b(?:Py|Pi)(?:-|\s)?ta(?:-|\s)?go(?:ras)?\b|\bPythagor(?:as|e)\b|\bPitago\b|\bPytago\b", re.I), "Py-ta-go"),
+    (re.compile(r"\bThales\b|\bTa-?lét\b|\bTalet\b", re.I), "Ta-lét"),
+)
+
+
+def thong_nhat_thuat_ngu(text):
+    """"định lý Pythagoras" / "Pytago" / "Pitago" -> "Py-ta-go" (một dạng duy nhất trong toàn video)."""
+    s = str(text or "")
+    for re_tn, chuan in THUAT_NGU_THONG_NHAT:
+        s = re_tn.sub(chuan, s)
+    return s
+
+
+NGUONG_SO_LON = 10000
+
+
+def _xap_xi_text(v):
+    """0,02713 -> "2,71%" ; < 0,01 % -> "0,0001" dạng thập phân 4 chữ số."""
+    if v <= 0:
+        return None
+    if v * 100 >= 0.01:
+        return ("%.2f" % (v * 100)).replace(".", ",") + "%"
+    return ("%.6f" % v).rstrip("0").replace(".", ",")
+
+
+def rut_gon_so_khong_lo(text):
+    """Phân số tử hoặc mẫu > 10.000 trong LỜI ĐỌC -> "xấp xỉ 2,71%" (phụ đề + TTS đọc gọn "xấp xỉ 2,71 phần trăm").
+
+    Gộp mọi lần lặp liền nhau ("481626601/17748900625, tức 481626601 phần 17748900625" -> một lần "xấp xỉ 2,71%"),
+    và không bao giờ để một số > 6 chữ số bị đọc hai lần liên tiếp.
+    """
+    s = str(text or "")
+    if not s:
+        return s
+
+    def _ps(m):
+        a, b = int(m.group(1).replace(".", "")), int(m.group(2).replace(".", ""))
+        if not b or max(a, b) <= NGUONG_SO_LON:
+            return m.group(0)
+        x = _xap_xi_text(a / float(b))
+        return ("xấp xỉ " + x) if x else m.group(0)
+
+    so = r"(\d{1,3}(?:\.\d{3})+|\d+)"
+    s = re.sub(r"(?:\\d?frac\{)?" + so + r"\}?\s*(?:/|\}\{|\bphần\b|\btrên\b|\bchia\b)\s*\{?" + so + r"\}?(?!\d|[.,]\d)", _ps, s)
+    # "xấp xỉ xấp xỉ" / "≈ xấp xỉ" / "khoảng xấp xỉ"
+    s = re.sub(r"(?:≈|\\approx|khoảng|xấp xỉ)\s*(xấp xỉ\s)", r"\1", s)
+    # gộp lặp: "xấp xỉ 2,71%, tức (là) xấp xỉ 2,71%" -> 1 lần
+    s = re.sub(r"(xấp xỉ [\d,]+%)(?:\s*[,;]?\s*(?:tức là|tức|hay|nghĩa là|tương đương|bằng|là)?\s*(?:khoảng\s*)?(?:xấp xỉ\s*)?(?:[\d,]+\s*%|[\d,]+ phần trăm))+",
+               r"\1", s)
+    s = re.sub(r"(xấp xỉ [\d,]+%)(?:\s*[,;]?\s*(?:tức là|tức|hay|nghĩa là|tương đương|là)\s*\1)+", r"\1", s)
+    # số > 6 chữ số lặp liền nhau (đọc hàng tỷ rồi đọc rời từng chữ số) -> giữ 1 lần
+    s = re.sub(r"\b(\d{7,})\b(?:\s*[,;]?\s*(?:tức|hay|là)?\s*\1\b)+", r"\1", s)
+    return re.sub(r"\s+([,.;!?])", r"\1", re.sub(r"[ \t]{2,}", " ", s)).strip()
+
+
 def doc_toan_tu_nhien(text):
     """Chuyển ký hiệu Toán phổ biến (LaTeX & Unicode) sang tiếng Việt tự nhiên cho TTS.
 
@@ -124,6 +182,7 @@ def doc_toan_tu_nhien(text):
     s = str(text or "")
     if not s.strip():
         return ""
+    s = rut_gon_so_khong_lo(thong_nhat_thuat_ngu(s))   # v102.3
 
     # Gỡ delimiter lệnh co giãn ngoặc vô nghĩa với TTS
     s = re.sub(r"\\(?:left|right|displaystyle)\b", "", s)

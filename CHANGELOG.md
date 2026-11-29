@@ -644,3 +644,9 @@
 - `VIDEO_10P_LOI` / `SINH_DE_GH_LOI`: `sinh_de_gh.js` thiếu mock `LockService` -> mock + `khoaScript_()`. `DRIVE_KICH_BAN` trên GitHub: `thuMucKhoKichBan_` gọi `DriveApp.getFoldersByName` không có mock -> chay_bp1 trỏ về thư mục giả.
 - `hop_bi` cho bài xét nghiệm: regex JS `bi` khớp "biết" (6 chỗ .gs) + ví dụ prompt "vd hop_bi -> luoi_o" -> sửa biên từ tiếng Việt, đổi ví dụ trung tính.
 - BP2 còn 3 cửa cứng (xem CLAUDE.md 4b). Nghiệm thu `nghiem_thu_bp2_v102_2.cjs`: mã cũ 0/4 đậu, mã mới 4/4 đậu BP2 + 4/4 `chuanbi.py --gia-lap`.
+
+## v102.3 Sửa 6 lỗi chất lượng video (29/11)
+- T2 ô tô cho bài hình trụ: Pha 2B gọi `du_phong_t2.cuu_kb_t2`, regex `quãng đường` -> `xe_di_chuyen`. Chỉ vẽ xe khi đề có xe (`RE_XE_CO` ↔ `RE_XE_CO_`/`locXeHoiVoLy_` .gs); thêm mảnh `tru_trai_phang` (trụ/nón/hộp -> trải phẳng + đường chéo) và `o_quy_tac_nhan` (ngày sinh/bốc thẻ) trong `MANH_MO_RONG`. Người que theo `vai_tro_buoc`.
+- KaTeX: `chuan_hoa_ma_tho` (Python) ↔ `chuanHoaMaTho` (`chuanTex`). Ô ghim đúng biến, thẻ Tính toán "thay số = kết quả", bỏ câu lộ đáp án trước Tính toán (`chuan_hoa_su_pham_kb`). Phân số > 10.000 kèm `≈ x%`, TTS "xấp xỉ x phần trăm" (`rut_gon_so_khong_lo`), "Py-ta-go" thống nhất, "phần trăm năm" không thành "phần 105".
+- Số bước bỏ bước bị Intro che (`soBuocAnTrongIntro`). Intro ↔ thân bài nối tiếp (`conIntro`/`raThanBai`, Sequence `khungHetIntro`) chống `DE_CHU` khung giao (-10P frame 92); khử lặp tiêu đề Intro. Gỡ nút đỏ CTA Outro mọi nhánh.
+- `HP_DUNG_LOI 'R'`: `ban_kinh_ky_hieu` quy đổi R/2R/R_O theo đường tròn đã dựng; `.gs` `chuanBanKinhHp_` đổi `R` -> `OA`. Test: `test_v102_3.py`, `test_v102_3.mjs` (trong `npm run kiem-tra`), mẫu `mau/v102_3/`.

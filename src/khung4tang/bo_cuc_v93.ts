@@ -11,6 +11,19 @@ export const giayIntro = (m: MocCau | null | undefined, tong: number) =>
   m ? Math.max(3.6, Math.min(m.giay || GIAY_INTRO_MD, GIAY_INTRO_MD, tong * 0.4)) : 0;
 // mức "ra" của intro (0 -> 1) trong 0,6 s cuối: chữ tan, sân khấu về tầng 2, các tầng khác hiện vào
 export const raIntro = (t: number, G: number) => (G > 0 ? emRa((t - (G - 0.6)) / 0.6) : 1);
+// v102.3: hai pha NỐI TIẾP, không bao giờ cùng hiện (Cửa 2 từng bắt DE_CHU ở khung giao Intro ↔ Cảnh 1, vd video -10P frame 92):
+// chữ Intro tắt hẳn trong [G - 0,6 ; G - 0,3], thân bài (T1/T3/T4/phụ đề) chỉ hiện từ G - 0,3 -> conIntro * raThanBai = 0 với mọi t.
+export const KHE_INTRO = 0.3;
+export const conIntro = (t: number, G: number) => (G > 0 ? 1 - Math.min(1, Math.max(0, (t - (G - 0.6)) / KHE_INTRO)) : 0);
+export const raThanBai = (t: number, G: number) => (G > 0 ? emRa((t - (G - KHE_INTRO)) / KHE_INTRO) : 1);
+// Khung cuối của lớp Intro (Sequence durationInFrames): lớp gỡ hẳn khi thân bài bắt đầu hiện.
+export const khungHetIntro = (G: number, fps: number) => Math.max(1, Math.round((G - KHE_INTRO) * fps));
+// "Bài toán kéo ống dẫnBài toán kéo ống dẫn" (chuỗi bị nối 2 lần) -> một lần
+export const khuLapTieuDe = (s: string): string => {
+  const x = String(s || '').replace(/\s+/g, ' ').trim();
+  const m = /^(.{4,}?)\s*\1$/u.exec(x);
+  return m ? m[1].trim() : x;
+};
 
 // v96: chữ intro/outro trong khung an toàn TikTok; v98: khung ĐỐI XỨNG 130..950 (lề 12 % hai bên, tâm 540)
 export const LE_ND_V93 = 130;
@@ -22,7 +35,7 @@ export const coVua = (s: string, max: number, min: number, rong = RONG_CHU, he =
 
 // Dọn ký tự rác vỡ chuỗi ở tiêu đề Intro (VD dấu ngoặc kép lệch cặp, cụm "/?", "?\"", "?°", "A√?" từ bước che đáp án).
 export function lamSachTieuDeIntro(raw: string): string {
-  let s = String(raw || '').replace(/\s+/g, ' ').trim();
+  let s = khuLapTieuDe(String(raw || ''));
   if (!s) return '';
   // Xóa dấu ngoặc kép lệch cặp (số lượng lẻ) hoặc ngoặc kép dính cụm rác ?" / /?"
   s = s.replace(/([/?√°º])\s*["“”]+/g, '$1').replace(/["“”]+\s*([/?])/g, '$1');

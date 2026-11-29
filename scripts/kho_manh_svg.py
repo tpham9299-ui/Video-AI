@@ -929,6 +929,163 @@ def nut_cay_xac_suat(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
 
 
 # ==============================================================================
+# NHÓM 4 (v102.3): MẢNH MỞ RỘNG — TRẢI PHẲNG KHỐI TRÒN XOAY / HỘP & Ô QUY TẮC NHÂN
+# (không thuộc 16 mảnh gốc; xuất qua MANH_MO_RONG + KHO_MANH, gọi bằng km.<tên> trong hộp cát)
+# ==============================================================================
+
+def _gt_dict(gia_tri):
+    return gia_tri if isinstance(gia_tri, dict) else {}
+
+
+def tru_trai_phang(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
+    """Khối (hình trụ | hình nón | hình hộp) rồi trải phẳng thành hình chữ nhật / hình quạt + đường chéo ngắn nhất.
+
+    gia_tri = {"khoi": "tru|non|hop", "pha": 0..3, "a": "C/2 = 5 m", "b": "h = 12 m", "d": "d = ?"}
+      pha 0: khối nguyên + điểm A (đáy) / B (đỉnh đối diện)
+      pha 1: khối + đường bò xoắn nét đứt (bẫy: không đi xuyên khối)
+      pha 2: trải phẳng (hình chữ nhật / hình quạt) + kích thước
+      pha 3: trải phẳng + đường chéo sáng + nhãn d
+    """
+    s = float(scale or 1.0)
+    p = lambda dx, dy: _pt(x, y, dx, dy, s)
+    g = _gt_dict(gia_tri)
+    khoi = str(g.get("khoi") or "tru")
+    try:
+        pha = max(0, min(3, int(g.get("pha", 0))))
+    except (TypeError, ValueError):
+        pha = 0
+    mc = _m(mau, "nhan")
+    w = max(1.8, 2.4 * s)
+    out = ""
+    if pha <= 1:
+        cx, yt, yb, rx, ry = -50.0, -52.0, 44.0, 42.0, 12.0
+        out += _ellipse(p(cx, yb + 14), 46 * s, 8 * s, MAU["bong"])
+        if khoi == "non":
+            dinh = p(cx, yt - 6)
+            out += _poly([dinh, p(cx - rx, yb), p(cx + rx, yb)], mc, MAU["chu"], w, fo=0.30)
+            out += _ellipse(p(cx, yb), rx * s, ry * s, "none", MAU["chu_mo"], max(1.2, 1.6 * s))
+            A, B = p(cx - rx, yb), dinh
+        elif khoi == "hop":
+            A0, B0, C0, D0 = p(cx - 40, yb), p(cx + 22, yb), p(cx + 44, yb - 18), p(cx - 18, yb - 18)
+            E0, F0, G0, H0 = p(cx - 40, yt), p(cx + 22, yt), p(cx + 44, yt - 18), p(cx - 18, yt - 18)
+            out += _line(D0, A0, MAU["chu_mo"], max(1.2, 1.6 * s), dut=True, mo=0.7)
+            out += _line(D0, C0, MAU["chu_mo"], max(1.2, 1.6 * s), dut=True, mo=0.7)
+            out += _line(D0, H0, MAU["chu_mo"], max(1.2, 1.6 * s), dut=True, mo=0.7)
+            out += _poly([B0, C0, G0, F0], _toi(mau, "nhan"), MAU["chu"], w)
+            out += _poly([E0, F0, G0, H0], mc, MAU["chu"], w, fo=0.85)
+            out += _poly([A0, B0, F0, E0], mc, MAU["chu"], w, fo=0.40)
+            A, B = A0, G0
+        else:
+            out += _rect(p(cx - rx, yt), 2 * rx * s, (yb - yt) * s, mc, "none", fo=0.26)
+            out += _line(p(cx - rx, yt), p(cx - rx, yb), MAU["chu"], w)
+            out += _line(p(cx + rx, yt), p(cx + rx, yb), MAU["chu"], w)
+            # đáy: nửa sau nét đứt, nửa trước nét liền (cung A tuyệt đối)
+            out += _ellipse(p(cx, yb), rx * s, ry * s, "none", MAU["chu_mo"], max(1.2, 1.6 * s), fo=1.0).replace("/>", ' stroke-dasharray="6 5"/>')
+            L, R = p(cx - rx, yb), p(cx + rx, yb)
+            out += '<path d="M %s %s A %s %s 0 0 0 %s %s" fill="none" stroke="%s" stroke-width="%s"/>' % (
+                _f(L[0]), _f(L[1]), _f(rx * s), _f(ry * s), _f(R[0]), _f(R[1]), MAU["chu"], _f(w))
+            out += _ellipse(p(cx, yt), rx * s, ry * s, mc, MAU["chu"], w, fo=0.55)
+            A, B = p(cx, yb + ry), p(cx, yt - ry)
+        if pha == 1:
+            giua = p(cx + 70, (yt + yb) / 2.0)
+            out += '<path d="M %s %s Q %s %s %s %s" fill="none" stroke="%s" stroke-width="%s" stroke-dasharray="8 6" stroke-linecap="round"/>' % (
+                _f(A[0]), _f(A[1]), _f(giua[0]), _f(giua[1]), _f(B[0]), _f(B[1]), MAU["ket"], _f(max(2.2, 3.0 * s)))
+            out += _line(A, B, MAU["sai"], max(1.6, 2.2 * s), dut=True, mo=0.85)
+        out += _circle(A, 5.5 * s, MAU["ket"], MAU["nen"], 1.6)
+        out += _circle(B, 5.5 * s, MAU["la"], MAU["nen"], 1.6)
+        out += _pill(A[0] - 40 * s, A[1] + 4 * s, "A", s, vien="ket", mau_chu="ket", toi_da=3)
+        out += _pill(B[0], B[1] - 26 * s, "B", s, vien="la", mau_chu="la", toi_da=3)
+        ds_nhan = [str(g.get("a") or "").strip(), str(g.get("b") or "").strip()]
+        if pha == 1 and str(g.get("bay") or "").strip():
+            ds_nhan = [str(g.get("bay")).strip()] + ds_nhan[:1]
+    else:
+        x0, x1, y0, y1 = -120.0, -40.0, -50.0, 50.0
+        if khoi == "non":
+            tam = p(-80, -56)
+            r = 104.0
+            g1, g2 = math.radians(58), math.radians(122)
+            P1 = p(-80 + r * math.cos(g1), -56 + r * math.sin(g1))
+            P2 = p(-80 + r * math.cos(g2), -56 + r * math.sin(g2))
+            out += '<path d="M %s %s L %s %s A %s %s 0 0 1 %s %s Z" fill="%s" fill-opacity="0.30" stroke="%s" stroke-width="%s"/>' % (
+                _f(tam[0]), _f(tam[1]), _f(P1[0]), _f(P1[1]), _f(r * s), _f(r * s), _f(P2[0]), _f(P2[1]), mc, MAU["chu"], _f(w))
+            A, B = P2, P1
+        else:
+            out += _rect(p(x0, y0), (x1 - x0) * s, (y1 - y0) * s, mc, MAU["chu"], w, rx=4.0, fo=0.24)
+            if khoi == "hop":
+                out += _line(p(x0, (y0 + y1) / 2.0), p(x1, (y0 + y1) / 2.0), MAU["chu_mo"], max(1.2, 1.6 * s), dut=True, mo=0.8)
+            out += _line(p(x0, y1), p(x1, y1), MAU["ket"], max(2.4, 3.4 * s))
+            out += _line(p(x1, y0), p(x1, y1), MAU["la"], max(2.4, 3.4 * s))
+            A, B = p(x0, y1), p(x1, y0)
+        if pha == 3:
+            out += _line(A, B, MAU["dung"], max(3.0, 4.2 * s))
+        else:
+            out += _line(A, B, MAU["chu_mo"], max(1.6, 2.0 * s), dut=True, mo=0.75)
+        out += _circle(A, 5.5 * s, MAU["ket"], MAU["nen"], 1.6)
+        out += _circle(B, 5.5 * s, MAU["la"], MAU["nen"], 1.6)
+        out += _pill(A[0] - 6 * s, A[1] + 30 * s, "A", s, vien="ket", mau_chu="ket", toi_da=3)
+        out += _pill(B[0] + 8 * s, B[1] - 30 * s, "B", s, vien="la", mau_chu="la", toi_da=3)
+        ds_nhan = [str(g.get("a") or "").strip(), str(g.get("b") or "").strip()]
+        if pha == 3:
+            ds_nhan.append(str(g.get("d") or "d = ?").strip())
+    vien = ["ket", "la", "dung"]
+    for k, van in enumerate([v for v in ds_nhan if v][:3]):
+        out += _pill(x + 70 * s, y + (-56 + 40 * k) * s, van, s, vien=vien[k], mau_chu=vien[k], toi_da=12)
+    if nhan:
+        out += _pill(x, y + 76 * s, nhan, s, vien=mau or "nhan")
+    return '<g data-manh="tru_trai_phang">' + out + "</g>"
+
+
+def o_quy_tac_nhan(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
+    """Dãy ô đếm theo quy tắc nhân (bốc thẻ / ngày sinh / xếp chỗ): mỗi ô = số cách cho một lượt, ô sáng dần theo bước.
+
+    gia_tri = {"o": ["365", "364", ...] (<= 6 ô), "hien": số ô đã điền, "tren": "n(Ω) = 365^5", "ket": "P ≈ 2,71%"}
+    """
+    s = float(scale or 1.0)
+    g = _gt_dict(gia_tri)
+    ds = [str(v) for v in (g.get("o") or ["?", "?", "?"])][:6] or ["?"]
+    n = len(ds)
+    try:
+        hien = max(0, min(n, int(g.get("hien", 0))))
+    except (TypeError, ValueError):
+        hien = 0
+    mc = _m(mau, "nhan")
+    rong, khe = 46.0, 10.0
+    tong = n * rong + (n - 1) * khe
+    x_dau = -tong / 2.0
+    y0, cao = -30.0, 36.0
+    out = ""
+    for k in range(n):
+        ox = x_dau + k * (rong + khe)
+        dien = k < hien
+        dang = k == hien - 1
+        vien_o = mc if dang else (MAU["la"] if dien else MAU["cu"])
+        out += _rect(_pt(x, y, ox, y0 + 4, s), rong * s, cao * s, MAU["bong"], rx=8.0)
+        out += _rect(_pt(x, y, ox, y0, s), rong * s, cao * s, MAU["nen"], vien_o, max(2.0, (3.0 if dang else 2.2) * s), rx=8.0)
+        txt = ds[k] if dien else "?"
+        cx, cy = _pt(x, y, ox + rong / 2.0, y0 + cao / 2.0, s)
+        co = max(CO_CHU_SAN, int(round((22 if len(txt) <= 3 else 20) * min(1.2, s))))
+        out += '<text x="%s" y="%s" fill="%s" font-size="%d" font-weight="800" text-anchor="middle">%s</text>' % (
+            _f(cx), _f(cy + co * 0.35), MAU["chu"] if dien else MAU["cu"], co, _thoat(txt))
+        if k < n - 1:
+            mx, my = _pt(x, y, ox + rong + khe / 2.0, y0 + cao / 2.0, s)
+            d = 3.4 * s
+            out += _line((mx - d, my - d), (mx + d, my + d), MAU["chu_mo"], max(1.6, 2.0 * s))
+            out += _line((mx - d, my + d), (mx + d, my - d), MAU["chu_mo"], max(1.6, 2.0 * s))
+    # vạch tiến trình dưới dãy ô (độ dài = số ô đã điền)
+    if hien:
+        a = _pt(x, y, x_dau, y0 + cao + 12, s)
+        b = _pt(x, y, x_dau + hien * (rong + khe) - khe, y0 + cao + 12, s)
+        out += _line(a, b, MAU["la"] if hien == n else mc, max(2.4, 3.2 * s))
+    if str(g.get("tren") or "").strip():
+        out += _pill(x, y - 70 * s, str(g["tren"]), s, vien=mau or "nhan", mau_chu="chu", toi_da=20)
+    if str(g.get("ket") or "").strip():
+        out += _pill(x, y + 36 * s, str(g["ket"]), s, vien="ket", mau_chu="ket", toi_da=18)
+    if nhan:
+        out += _pill(x, y + 78 * s, nhan, s, vien=mau or "nhan")
+    return '<g data-manh="o_quy_tac_nhan">' + out + "</g>"
+
+
+# ==============================================================================
 # DANH MỤC 16 MẢNH GHÉP (EXPORT AN TOÀN CHO SANDBOX & KIỂM THỬ)
 # ==============================================================================
 
@@ -971,4 +1128,10 @@ KHO_MANH = {
     "la_bai_the_so": la_bai_the_so,
     "hop_bi_mau": hop_bi_mau,
     "nut_cay_xac_suat": nut_cay_xac_suat,
+    # v102.3: mảnh mở rộng (không tính vào 16 mảnh gốc)
+    "tru_trai_phang": tru_trai_phang,
+    "o_quy_tac_nhan": o_quy_tac_nhan,
 }
+
+# v102.3: mảnh mở rộng — trải phẳng khối (trụ / nón / hộp) & dãy ô quy tắc nhân (bốc thẻ, ngày sinh)
+MANH_MO_RONG = ("tru_trai_phang", "o_quy_tac_nhan")

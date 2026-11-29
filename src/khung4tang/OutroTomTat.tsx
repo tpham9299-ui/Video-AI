@@ -26,7 +26,6 @@ import {BAT_CTA_THONG_MINH_OUTRO} from './cauHinhTinhChinh';
 import {chuanTexHinhHoc, VanBanToan} from '../hinhhoc/KhungHinhHoc';
 
 const NGOC = '#2EE6A8';
-const SAN_HO = '#FF5A5F';
 const NEN = '#0E1014';
 const KHOANG_HO = 20; // v102: khoảng hở tối thiểu (px) giữa đáy sân khấu thu nhỏ và dải nhãn phía trên 3 hộp tóm tắt
 
@@ -56,14 +55,7 @@ export function chuanNhanTomTat(raw: string): string {
   return s;
 }
 
-// v95: nút CTA = nhãn ngữ nghĩa của LỜI ĐỌC (chuanbi.py cta_tu_loi: ĐĂNG KÝ KÊNH! / LƯU LẠI NGAY! / BÌNH LUẬN NGAY!...)
-const IconCta: React.FC<{cta: string}> = ({cta}) => {
-  if (/BÌNH LUẬN/.test(cta)) return <svg width={36} height={36} viewBox="0 0 24 24"><path d="M4 4h16v11H9l-5 4z" fill="#fff" /></svg>;
-  if (/ĐĂNG KÝ|THEO DÕI/.test(cta)) return <svg width={36} height={36} viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="#fff" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="#fff" /></svg>;
-  if (/CHIA SẺ/.test(cta)) return <svg width={36} height={36} viewBox="0 0 24 24"><path d="M14 4l7 7-7 7v-4c-5 0-8 1.5-10 5 1-5 4-9 10-10z" fill="#fff" /></svg>;
-  if (/TIM/.test(cta)) return <svg width={36} height={36} viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="#fff" /></svg>;
-  return <svg width={36} height={36} viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z" fill="#fff" /></svg>;
-};
+// v102.3: đã gỡ nút đỏ CTA (IconCta) khỏi mọi nhánh Outro; prop `cta` giữ để tương thích props cũ.
 
 // v100.3: chọn câu gợi tương tác theo dạng bài (thứ tự: dãy số -> xác suất -> hàm số -> hình học -> mặc định)
 const cauGoiTheoDang = (van: string, khongGian: boolean, loai?: string, hinhPhang = false): string => {
@@ -77,7 +69,7 @@ const cauGoiTheoDang = (van: string, khongGian: boolean, loai?: string, hinhPhan
   return 'Lưu lại ôn nhanh • Bình luận dạng bài bạn muốn giải tiếp!';
 };
 
-export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: string; nhanKetQua?: string; tomTat: DongTomTat[]; canh: Canh3DV | null; sanKhau?: SanKhau2DVao | null; khongGian?: KhongGianVao | null; tCuoi: number; thuongHieu?: string; cta?: string; tuSinh?: TuSinhVao | null; theme?: TenTheme}> = ({mon, giuHinh, dapAn, nhanKetQua, tomTat, canh: canhVao, sanKhau, khongGian, tCuoi, thuongHieu, cta = 'LƯU LẠI NGAY!', tuSinh, theme}) => {
+export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: string; nhanKetQua?: string; tomTat: DongTomTat[]; canh: Canh3DV | null; sanKhau?: SanKhau2DVao | null; khongGian?: KhongGianVao | null; tCuoi: number; thuongHieu?: string; cta?: string; tuSinh?: TuSinhVao | null; theme?: TenTheme}> = ({mon, giuHinh, dapAn, nhanKetQua, tomTat, canh: canhVao, sanKhau, khongGian, tCuoi, thuongHieu, tuSinh, theme}) => {
   if (/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(dapAn)) throw new Error('DAP_AN_NGAY: kiểm tra phân số gốc');
   const laHinhHoc = !!khongGian || /HINH_|hình học/i.test(mon || '');
   const laKhongGian = !!khongGian || /HINH_KHONG_GIAN/i.test(mon || '');
@@ -91,14 +83,12 @@ export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: stri
   const aDap = spring({frame: f - 3, fps, config: {damping: 15, stiffness: 140, mass: 0.8}});
   const tDong = (k: number) => (laHinhHoc ? 0.35 + k * 0.24 : 0.9 + k * 0.45);
   const tNut = laHinhHoc ? tDong(Math.min(3, tomTat.length)) + 0.18 : tDong(Math.min(3, tomTat.length)) + 0.3;
-  const sNut = spring({frame: f - Math.round(tNut * fps), fps, config: {damping: 12, stiffness: 160, mass: 0.7}});
   const sGoi = spring({frame: f - Math.round((tNut + (laHinhHoc ? 0.2 : 0.35)) * fps), fps, config: {damping: 16, stiffness: 120, mass: 0.8}});
   const sLuu = spring({frame: f - Math.round((laHinhHoc ? 0.22 : 0.6) * fps), fps, config: {damping: 16, stiffness: 130, mass: 0.8}});
   // v100.3: câu gợi bình luận khớp dạng bài (suy từ đáp án + tóm tắt + loại sân khấu); 2 icon nảy 1 lần khi thanh vào
   const cauGoi = React.useMemo(() => cauGoiTheoDang(`${dapAn} ${tomTat.map((d) => `${d.chien_thuat} ${d.cong_thuc || ''}`).join(' ')}`, laKhongGian, (sanKhau as {loai?: string} | null | undefined)?.loai, laHinhHoc && !laKhongGian), [dapAn, tomTat, laKhongGian, laHinhHoc, sanKhau]);
   const tNayIcon = (t - (tNut + 0.35) - 0.25) / 0.5;
   const nayIcon = tNayIcon > 0 && tNayIcon < 1 ? 1 + 0.28 * Math.sin(Math.PI * tNayIcon) : 1;
-  const nhun = t > tNut + 0.5? 1 + 0.04 * Math.max(0, Math.sin(((t - tNut - 0.5) * 2 * Math.PI) / 0.9)) : 1;
   const sang = 0.8 + 0.2 * Math.sin((t * 2 * Math.PI) / 2.2);
   const V = VUNG_OUTRO;
   // v102: một sân khấu chính duy nhất + khoảng hở cứng giữa đáy sân khấu và nhãn "LƯU LẠI ÔN NHANH" (đỉnh nhãn = V.dong.y - 46)
@@ -254,16 +244,8 @@ export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: stri
         Lưu lại ôn nhanh • Bình luận dạng bài bạn muốn giải tiếp!
       </div>
       )}
-      {/* Hình học đã có tiêu đề Story Math • Chuyên mục ở đầu màn hình -> bỏ dòng lặp phía trên hộp CTA */}
-      {laHinhHoc ? null : (
-        <div style={{position: 'absolute', left: 0, right: 0, top: yNut - 16, display: 'flex', justifyContent: 'center', opacity: kep01(sNut * 2)}}>
-          <div data-va-cham="outro_cta" style={{height: 96, padding: '0 54px', borderRadius: 48, display: 'flex', alignItems: 'center', gap: 16, background: `linear-gradient(180deg, #FF7A7E, ${SAN_HO} 55%, #E2393F)`,
-            boxShadow: `0 7px 0 #9E1F25, 0 0 34px rgba(255,90,95,0.45)`, transform: `scale(${(0.6 + 0.4 * sNut) * nhun})`, color: '#fff', fontWeight: 900, fontSize: 38, letterSpacing: 0.8, whiteSpace: 'nowrap'}}>
-            <IconCta cta={cta} />
-            {cta}
-          </div>
-        </div>
-      )}
+      {/* v102.3: bỏ HẲN nút đỏ CTA ("THEO DÕI KÊNH!" / "LƯU LẠI NGAY!"...) ở MỌI nhánh (Thực tế, Xác suất, Hình học) —
+          lời kêu gọi chỉ còn ở dòng gợi tương tác phía trên, đồng bộ 100% với bản chuẩn Hình học. */}
       {/* v95: whoosh gọn khi bật Outro + chime sáng lúc đáp án nổi lên (SFX ~ -13 dB so với giọng) */}
       </div>
       <Sequence from={0} durationInFrames={20} layout="none"><Audio src={staticFile('sfx/whoosh.wav')} volume={0.2} /></Sequence>
