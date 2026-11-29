@@ -463,8 +463,24 @@ function tinhDapUng_(j, ds) {
 // v102.1 CỬA CỨNG / CỬA MỀM BP2 (kịch bản): chỉ SAI TOÁN / SAI ĐÁP SỐ / SAI DỮ KIỆN CỐT LÕI / MINH HỌA LỆCH HẲN BẢN CHẤT mới loại bài.
 // quy_tac_hoc, ke_chuyen, nhieu_canh, thu_lai (đã khóa tại schema + kiểm tĩnh 0-API), độ mượt lời, đa dạng thẻ = điểm mềm có trọng số.
 // Không vi phạm cửa cứng + tổng điểm >= MUC_DAP_UNG_KICH_BAN (mặc định 75%) -> ĐẬU, sang BP3.
-var TIEU_CHI_CUNG_KB_ = { loi_giai: 7, dap_an: 7, de_bai: 6, bam_de: 5, san_pham: 6 };
-function nguongKichBanMem_() { var n = Number(chNC_('MUC_DAP_UNG_KICH_BAN')); return isFinite(n) && n > 0 ? Math.max(60, Math.min(92, n)) : 75; }
+// v102.2 "CẮT GIẢM CỔNG CHẶN" — BP2 CHỈ CÒN ĐÚNG 3 CỬA CỨNG LOẠI BÀI:
+//   (1) hỏng cấu trúc (không cảnh / thiếu lời / không có khung) hoặc bộ giải hình không dựng được tọa độ thật (HP_* / KG_* từ Python,
+//       BP3 kiem_hinh_truoc_tts.py chặn đúng các mã này nên cho lọt sẽ thành vòng lặp BP2 <-> BP3);
+//   (2) đáp án cuối SAI toán học so với đáp án chuẩn BP1 (sau chuẩn hóa giá trị: 2/3 = \frac{2}{3} = 0,67);
+//   (3) AI chấm tổng < 70% hoặc loi_giai <= 3 (sai toán nghiêm trọng / vượt lớp rõ rệt).
+// de_bai, bam_de, doi_chieu_canh, quy_tac_hoc, ke_chuyen, nhieu_canh, dap_an (AI), san_pham, HINH_THIEU_DIEM_*, KB_CUT_CONG_THUC,
+// TEX_*, MA_THO_*, t2_trong... chỉ còn là điểm mềm / cảnh báo (BP3 vẫn có Cửa 2 + Mắt thần + Auto-Heal phía sau).
+var CUA_CUNG_BP2_RE_ = /^(?:KHONG_CO_CANH|QUA_IT_CANH|THIEU_LOI_THOAI_CANH_|PREFLIGHT_RONG|KHUNG4TANG_BAT_BUOC|JSON_|THIEU_TOA_DO_HINH|PREFLIGHT_HINH_PHANG|HP_DUNG_LOI|HP_THIEU_DAC_TA|HP_DIEM_KHONG_TON_TAI|HP_MENH_DE_SAI|HP_DONG_DANG_SAI_THU_TU|KG_DUNG_LOI|KG_KHOI_LOI|KG_THIEU_DAC_TA|KG_DIEM_KHONG_TON_TAI|KG_MENH_DE_SAI|KG_SAI_SO_DO|KG_DINH_CHUM|DAP_AN_CUOI_SAI|DAP_AN_NGAY|XS_SAI_DAP_SO|\[PREFLIGHT\/DAP_AN|VI_PHAM_CHUONG_TRINH_LOP|HP_VUOT_CHUONG_TRINH|KG_VUOT_CHUONG_TRINH)/;
+function laCuaCungBP2_(x) { return CUA_CUNG_BP2_RE_.test(String(x || '')); }
+// Tách danh sách lỗi tĩnh thành {chan: chặn bài, mem: chỉ cảnh báo}
+function locCuaCungBP2_(ds) {
+  var chan = [], mem = [];
+  (ds || []).forEach(function (x) { if (x) (laCuaCungBP2_(x) ? chan : mem).push(x); });
+  return { chan: chan, mem: mem };
+}
+var TIEU_CHI_CUNG_KB_ = { loi_giai: 4 };   // loi_giai <= 3 mới là cửa cứng; các tiêu chí khác chỉ cộng điểm
+// Giai đoạn thông luồng: ngưỡng đậu mặc định 70% và trần 70% (CAU_HINH cũ 75% không còn đánh trượt bài 70–74%).
+function nguongKichBanMem_() { var n = Number(chNC_('MUC_DAP_UNG_KICH_BAN')); return isFinite(n) && n > 0 ? Math.max(60, Math.min(70, n)) : 70; }
 function tinhDapUngKb_(j, ds) {
   var kq = tinhDapUng_(j, ds), cung = [], mem = [], can = diemMoiTieuChi_();
   Object.keys(kq.chi_tiet).forEach(function (k) {
@@ -545,7 +561,7 @@ function aiDuyetKichBan_(kb, r, spham) {
     (spham ? '\nSẢN PHẨM QUẢNG BÁ: ' + spham.ten + ' | giá kênh bán ' + spham.gia_ban + 'đ | thông số đã xác minh: ' + (spham.thong_so || []).join('; ') + ' | số ảnh thật: ' + ((spham.anh || []).length) : '') +
     '\nKỊCH BẢN (' + (kb.canh || []).length + ' cảnh):\n' + (canDoiChieu ? JSON.stringify({cau_chuyen:kb.cau_chuyen, mo_hinh_3d:kb.mo_hinh_3d, canh:kb.canh}) : moTaKichBanChoDuyet_(kb)) + '\n' +
     'TIÊU CHÍ (chấm mỗi tiêu chí 0-10; 9-10 khi rõ ràng và đúng chuẩn; 8 khi tốt chỉ còn góp ý văn phong nhỏ; <= 6 khi có lỗi sai toán, sai đáp án, thiếu thử lại bằng số, hoặc vẽ sai hẳn vật của đề):\n' + moTaTieuChi_(ds) + '\n' +
-    'CỬA CỨNG (chỉ những lỗi này mới loại bài): sai toán / sai đáp số / sai dữ kiện cốt lõi của đề; minh họa lệch hẳn bản chất đề (ví dụ vẽ hộp bi cho bài trạm phát sóng). Văn phong, độ mượt, độ đa dạng thẻ, quy tắc trình bày chỉ là điểm chất lượng.\n' +
+    'CỬA CỨNG (chỉ lỗi này mới loại bài): lời giải SAI TOÁN nghiêm trọng hoặc dùng kiến thức vượt lớp rõ rệt (chấm loi_giai <= 3). Đề bài đã ghim cố định ở Tầng 1 màn hình nên Hook ngắn KHÔNG cần đọc nguyên văn đề (đừng trừ điểm de_bai vì điều này). Minh họa lệch, văn phong, độ mượt, độ đa dạng thẻ, quy tắc trình bày chỉ là điểm chất lượng (ghi rõ trong van_de / gop_y).\n' +
     'Tự kiểm lại từng phép tính trên màn hình. "van_de": mỗi vấn đề một câu, ghi rõ cảnh số mấy. "gop_y": chỉ dẫn sửa CỤ THỂ theo từng cảnh (vẽ vật gì, đặt ở đâu, số nào sai sửa thành gì).\n' +
     'Trả JSON: {"diem":{' + ds.map(function (t) { return '"' + t.id + '":0'; }).join(',') + '},"van_de":[],"gop_y":""}';
   if (canDoiChieu) prompt += '\nLỜI GIẢI THAM CHIẾU: ' + String(r.cach_1 || '') +
@@ -568,11 +584,8 @@ function aiDuyetKichBan_(kb, r, spham) {
   var kq = tinhDapUngKb_(j, ds);
   if (canDoiChieu) {
     var dc = phanLoaiDoiChieuCanh_(j.doi_chieu_canh, kb.canh.length);
-    if (dc.cung.length) {
-      kq.dat = false;
-      kq.nang.push('doi_chieu_canh');
-      kq.loi_nang = true;
-    }
+    // v102.2: doi_chieu_canh (kể cả lech_ban_chat) KHÔNG còn là cửa cứng -> chỉ ghi góp ý mềm
+    if (dc.cung.length) kq.mem = (kq.mem || []).concat(['doi_chieu_canh']);
     kq.van_de = dc.cung.concat(kq.van_de, dc.mem.slice(0, 4)).slice(0, 10);
   }
   return kq;

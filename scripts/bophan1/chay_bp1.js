@@ -314,6 +314,9 @@ vm.runInContext(`
   ghiTapCuoiSeries_ = function (se, tieuDe) { __out.series_ghi = {se: se, tieu_de: tieuDe}; };
   anhDeChoGemini_ = function () { return __anh; };
   thuMucKichBan_ = function () { return __thuMuc; };
+  // v102.2: kịch bản > 8.000 ký tự đi qua thuMucKhoKichBan_ (DriveApp.getFoldersByName không có trên GitHub) -> DRIVE_KICH_BAN.
+  // Ghi vào thư mục giả: out.kich_ban mang nguyên JSON về, Apps Script tự lưu Drive thật khi nhận webhook.
+  thuMucKhoKichBan_ = function () { return __thuMuc; };
   dongBoBangDoc = function () {};
 `, ctx);
 

@@ -128,7 +128,7 @@ function huongDanHinhPhangChuan_(r) {
     ' "dieu_kien":[{"loai":"tam_giac_nhon","tg":"ABC"},{"loai":"nho_hon","a":"AB","b":"AC"}] (giả thiết về hình dạng: tam_giac_nhon | tam_giac_tu{tg,tai} | tam_giac_vuong{tg,tai} | tam_giac_can{tg,tai} | tam_giac_deu{tg} | nho_hon{a,b} | lon_hon{a,b} | so_do_goc{goc:"BAC",do} | do_dai{doan:"AB",gia_tri}),\n' +
     ' "de_rut_gon":[{"tex":"\\\\triangle ABC \\\\text{ nhọn } (AB<AC) \\\\text{ nội tiếp } (O)","khi_noi":"cụm nguyên văn lời thoại"}] (tối đa 2 dòng giả thiết ngắn, không chứa đáp số),\n' +
     ' "phep_dung":[ ... ] THEO ĐÚNG THỨ TỰ ĐỀ, mỗi phần tử có "id" và "khi_noi" (2-5 từ NGUYÊN VĂN trong lời thoại lúc đọc tới đối tượng đó). Loại hỗ trợ:\n' +
-    '   Bước đầu dựng hình gốc. Ví dụ đề cho tam giác ABC nội tiếp (O): "phep_dung":[{"id":"d1","loai":"tam_giac_noi_tiep","dinh":["A","B","C"],"tam":"O","khi_noi":"tam giác ABC"},{"id":"d2","loai":"chan_duong_cao","ten":"H","tu":"A","xuong":"BC","khi_noi":"hạ đường cao AH"}]. Với tam giác thường dùng "tam_giac", với tứ giác dùng "tu_giac" và liệt kê đủ bốn đỉnh trong "dinh".\n' +
+    '   Bước đầu dựng hình gốc (BẮT BUỘC khai báo ĐỦ mọi đỉnh mà đề nêu tên trong dinh; CẤM bước 1 chỉ dựng đường tròn (O) rồi bước sau mới dùng A, B, C -> lỗi HP_DIEM_KHONG_TON_TAI). Ví dụ đề cho tam giác ABC nội tiếp (O): "phep_dung":[{"id":"d1","loai":"tam_giac_noi_tiep","dinh":["A","B","C"],"tam":"O","khi_noi":"tam giác ABC"},{"id":"d2","loai":"chan_duong_cao","ten":"H","tu":"A","xuong":"BC","khi_noi":"hạ đường cao AH"}]. Với tam giác thường dùng "tam_giac", với tứ giác dùng "tu_giac" và liệt kê đủ bốn đỉnh trong "dinh".\n' +
     '   Bước "duong_tron" chỉ tạo tâm. Nếu đề bắt đầu từ đường tròn, khai báo từng điểm trên đó bằng "diem_tren" trước khi dùng. Mỗi điểm và đường tròn phải được tạo ở phép dựng trước khi tham chiếu. "dieu_kien", "de_rut_gon" và lời thoại chỉ mô tả giả thiết.\n' +
     '   tam_giac{dinh:["A","B","C"]} | tam_giac_noi_tiep{dinh,tam:"O"} | tu_giac{dinh[4],kieu:hinh_vuong|hinh_chu_nhat|hinh_binh_hanh|hinh_thoi|hinh_thang} | duong_tron{tam} |\n' +
     '   chan_duong_cao{ten:"D",tu:"B",xuong:"AC"} | duong_kinh{ten:"M",tu:"A",duong_tron:"(O)"} | trung_diem{ten,doan} | giao_diem{ten,a:"AM",b:"DE" (đường thẳng "XY" hoặc đường tròn "(O)"), khac?:"A", gan?:"B"} |\n' +
@@ -153,9 +153,57 @@ function huongDanHinhPhangChuan_(r) {
 // Cổng chốt hình học trên ĐÚNG bản kb sắp lưu CO_KICH_BAN (sau khoaLuongHinhHoc_ và mọi vòng sửa/duyệt): chạy cùng điều kiện và cùng
 // bộ giải với bước "Kiểm chứng phép dựng và mệnh đề hình học trước TTS" của dung-video.yml -> lỗi HP_* / KG_* không lọt sang BP3.
 // Trả danh sách lỗi cứng (rỗng = đạt). Apps Script thật không có Python: chỉ chạy bản JS thứ tự phép dựng.
+// v102.2: HP_DIEM_KHONG_TON_TAI vì AI quên khai báo hình gốc (bước 1 chỉ dựng (O), bước 2 đã dùng A) -> tự SUY NẠP đỉnh gốc từ đề:
+// đề nêu "tam giác ABC" / "tứ giác | hình vuông | hình chữ nhật | hình bình hành | hình thoi | hình thang ABCD" mà phep_dung chưa có
+// tam_giac / tam_giac_noi_tiep / tu_giac -> chèn phép dựng gốc lên đầu (nội tiếp (O) thì gộp với bước duong_tron (O)). Trả mô tả đã vá hoặc ''.
+var KIEU_TU_GIAC_DE_ = [[/hình\s+vuông/i, 'hinh_vuong'], [/hình\s+chữ\s+nhật/i, 'hinh_chu_nhat'], [/hình\s+bình\s+hành/i, 'hinh_binh_hanh'],
+  [/hình\s+thoi/i, 'hinh_thoi'], [/hình\s+thang/i, 'hinh_thang'], [/tứ\s+giác/i, 'tu_giac']];
+function tuSuyDinhGocHinhPhang_(kb) {
+  var hp = kb && kb.hinh_phang_chuan;
+  if (!hp || typeof hp !== 'object' || !Array.isArray(hp.phep_dung) || !hp.phep_dung.length || typeof kiemThuTuPhepDungHinhPhang_ !== 'function') return '';
+  var pd = hp.phep_dung;
+  if (pd.some(function (b) { return b && /^(tam_giac|tam_giac_noi_tiep|tu_giac)$/.test(String(b.loai || '')); })) return '';
+  var loi0 = kiemThuTuPhepDungHinhPhang_(pd);
+  var mThieu = /^HP_DIEM_KHONG_TON_TAI:.*?điểm (\S+) chưa được dựng/.exec(String(loi0 || ''));
+  if (!mThieu) return '';
+  var de = String(kb.de_bai || '').normalize('NFC');
+  var goc = null, mTg = /tam\s+giác\s+([A-Z])([A-Z])([A-Z])(?![A-Za-z])/.exec(de);
+  if (mTg) goc = {loai: 'tam_giac', dinh: [mTg[1], mTg[2], mTg[3]]};
+  if (!goc) {
+    for (var k = 0; k < KIEU_TU_GIAC_DE_.length && !goc; k++) {
+      var re = new RegExp(KIEU_TU_GIAC_DE_[k][0].source + '\\s+([A-Z])([A-Z])([A-Z])([A-Z])(?![A-Za-z])', 'i');
+      var mTu = re.exec(de);
+      if (mTu) goc = {loai: 'tu_giac', kieu: KIEU_TU_GIAC_DE_[k][1], dinh: [mTu[1], mTu[2], mTu[3], mTu[4]]};
+    }
+  }
+  if (!goc || goc.dinh.indexOf(mThieu[1]) < 0) return '';
+  var banSao = JSON.stringify(pd);
+  var mNt = goc.loai === 'tam_giac' && /nội\s+tiếp\s+(?:trong\s+)?(?:đường\s+tròn\s+)?\(?\s*([A-Z])\s*\)?/.exec(de);
+  var iTron = mNt ? pd.findIndex(function (b) { return b && b.loai === 'duong_tron' && String(b.tam || 'O').trim() === mNt[1]; }) : -1;
+  var buocGoc = {id: 'd_goc', loai: goc.loai, dinh: goc.dinh.join('')};
+  if (goc.kieu) buocGoc.kieu = goc.kieu;
+  var moTa;
+  if (iTron >= 0) {
+    buocGoc.loai = 'tam_giac_noi_tiep';
+    buocGoc.tam = mNt[1];
+    if (pd[iTron].khi_noi) buocGoc.khi_noi = pd[iTron].khi_noi;
+    pd.splice(iTron, 1);
+    pd.unshift(buocGoc);
+    moTa = 'gộp duong_tron (' + mNt[1] + ') thành tam_giac_noi_tiep ' + buocGoc.dinh;
+  } else {
+    if (pd[0] && pd[0].khi_noi) buocGoc.khi_noi = pd[0].khi_noi;
+    pd.unshift(buocGoc);
+    moTa = 'chèn ' + buocGoc.loai + (goc.kieu && goc.kieu !== 'tu_giac' ? ' (' + goc.kieu + ')' : '') + ' ' + buocGoc.dinh + ' lên đầu phep_dung';
+  }
+  var loi1 = kiemThuTuPhepDungHinhPhang_(pd);
+  if (loi1 && loi1 === loi0) { hp.phep_dung = JSON.parse(banSao); return ''; }   // không cải thiện -> trả nguyên, để bộ giải báo rõ
+  return 'HP_TU_SUY_DINH_GOC: ' + moTa;
+}
 function chotHinhHocTruocLuu_(kb) {
   var loi = [];
   if (!kb || typeof kb !== 'object') return loi;
+  var vaGoc = tuSuyDinhGocHinhPhang_(kb);
+  if (vaGoc && typeof nhatKy_ === 'function') { try { nhatKy_('AUTO_FIX', (kb.id || '') + ': ' + vaGoc); } catch (eNk) {} }
   var hh = String(kb.luong || '') === 'hinh_hoc_thuan' || String(kb.mon || '').toUpperCase() === 'HINH_HOC';
   var hp = kb.hinh_phang_chuan, hkg = kb.hinh_khong_gian;
   var dayLoi = function (m) {
@@ -179,6 +227,8 @@ function chotHinhHocTruocLuu_(kb) {
 function kiemHinhPhangChuan_(kb) {
   var nang = [], nhe = [];
   var hp = kb.hinh_phang_chuan;
+  var vaDinhGoc = tuSuyDinhGocHinhPhang_(kb);   // v102.2: tự suy nạp đỉnh gốc trước khi kiểm thứ tự dựng
+  if (vaDinhGoc) nhe.push(vaDinhGoc + ' [cảnh báo: không chặn kịch bản]');
   loiLuongHinhHoc_(kb).forEach(function (x) { nang.push(x + ': video hình học thuần chỉ được có hình hình học (không canh_that, mo_hinh_3d, phong cảnh, vật đời sống).'); });
   var phepDung = Array.isArray(hp.phep_dung) ? hp.phep_dung : [];
   if (!phepDung.length) nang.push('HP_THIEU_DAC_TA: hinh_phang_chuan thiếu phep_dung (danh sách phép dựng theo thứ tự đề).');

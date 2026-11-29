@@ -188,7 +188,7 @@ function videoChoDuyet_(hang) {
 }
 
 function duyetVideo_(chu) {
-  var khoa = LockService.getScriptLock();
+  var khoa = khoaScript_();
   var coKhoa = khoa.tryLock(4000);
   try {
     var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TEN_HANG_DOI);
@@ -221,7 +221,7 @@ function duyetVideo_(chu) {
 // - Nếu chỉ "/bo <mã>" hoặc ghi rõ "xóa hẳn / bỏ hẳn / đề dở": tạm giữ bản sao kịch bản trong CHO_LY_DO_BO để nếu bạn trả lời
 //   lý do 1-6 (lỗi hình/chữ/cách edit) thì hệ thống khôi phục và nhờ AI sửa lại kịch bản ngay; chỉ xóa vĩnh viễn khi đề không hay (số 7).
 function boVideo_(chu, chat) {
-  var khoa = LockService.getScriptLock();
+  var khoa = khoaScript_();
   var coKhoa = khoa.tryLock(4000);
   try {
     var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TEN_HANG_DOI);
@@ -453,7 +453,7 @@ function danhSachChoDuyet_() {
 // Góp ý -> chép kịch bản hiện tại thành bản nháp, quay lại bước viết kịch bản (ưu tiên), Gemini sửa theo góp ý rồi dựng lại.
 // Không bao giờ báo "đang bận": thực thi tức thì, hỗ trợ sửa ở mọi trạng thái (kể cả đang dựng hoặc đã có video).
 function yeuCauSuaVideo_(chat, chu) {
-  var khoa = LockService.getScriptLock();
+  var khoa = khoaScript_();
   var coKhoa = khoa.tryLock(4000);
   try {
     var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TEN_HANG_DOI);

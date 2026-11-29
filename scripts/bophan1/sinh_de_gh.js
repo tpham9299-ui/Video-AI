@@ -69,6 +69,8 @@ const ctx = {
     }),
   },
   CacheService: {getScriptCache: () => ({get: () => null, put: () => {}, remove: () => {}})},
+  // v102.2: taoDeVideoDai10Phut_ / voiKhoa_ gọi LockService -> thiếu mock làm sập VIDEO_10P_LOI + SINH_DE_GH_LOI
+  LockService: {getScriptLock: () => ({tryLock: () => true, waitLock() {}, releaseLock() {}, hasLock: () => true})},
   Utilities: {
     formatDate: (d, _tz, f) => {
       const x = new Date(new Date(d).getTime() + 7 * 3600e3);

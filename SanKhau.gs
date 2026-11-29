@@ -255,7 +255,7 @@ function mauTuSinhToiGian_(kb, r) {
   var manh = 'bieu_do_loi_nhuan';
   if (mon === 'XAC_SUAT' || /xác suất|biến cố|ngẫu nhiên/.test(van)) {
     manh = /xúc xắc|súc sắc/.test(van) ? 'xuc_xac_1_6' : /đồng xu|sấp|ngửa/.test(van) ? 'dong_xu' :
-      /\bbi\b|viên bi|quả bóng|quả cầu/.test(van) ? 'hop_bi_mau' : /thẻ|lá bài|bộ bài|phiếu/.test(van) ? 'la_bai_the_so' : 'nut_cay_xac_suat';   // v102.1: không khớp vật -> sơ đồ cây trung tính ("bóng đèn" không phải bi)
+      /(?:^|[^a-zà-ỹ0-9_])bi(?![a-zà-ỹ0-9_])|viên bi|quả bóng|quả cầu/.test(van) ? 'hop_bi_mau' : /thẻ|lá bài|bộ bài|phiếu/.test(van) ? 'la_bai_the_so' : 'nut_cay_xac_suat';   // v102.1: không khớp vật -> sơ đồ cây trung tính ("bóng đèn" không phải bi)
   } else {
     manh = /bể|nước|chất lỏng|vòi/.test(van) ? 'be_nuoc_muc_chat_long' : /xe|ô tô|vận tốc|chuyển động/.test(van) ? 'xe_di_chuyen' :
       /lãi suất|lãi kép|tiết kiệm/.test(van) ? 'tui_tien_lai_suat' : /đồng hồ|phút|giờ/.test(van) ? 'dong_ho_thoi_gian' :
@@ -312,7 +312,17 @@ function cacDangDocSo_(s) {
   var doc = typeof soThanhChu_ === 'function' ? soThanhChu_ : function (n) { return String(n); };
   var CH = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
   var m = /^\\frac\{(\d+)\}\{(\d+)\}$/.exec(s) || /^(\d+)\s*\/\s*(\d+)$/.exec(s);
-  if (m) return [m[1] + '/' + m[2], m[1] + ' phần ' + m[2], doc(+m[1]) + ' phần ' + doc(+m[2])];
+  if (m) {
+    // v102.2: mọi cách đọc phân số tiếng Việt (tu_dien_doc_toan.py): "4 phần 3", "bốn phần ba", "bốn trên ba", "4 chia 3", "1,33" xấp xỉ
+    var ra = [m[1] + '/' + m[2]];
+    ['phần', 'trên', 'chia', 'chia cho'].forEach(function (n) { ra.push(m[1] + ' ' + n + ' ' + m[2], doc(+m[1]) + ' ' + n + ' ' + doc(+m[2])); });
+    if (+m[2]) {
+      var v = +m[1] / +m[2];
+      [1, 2, 3].forEach(function (k) { var x = v.toFixed(k); if (Math.abs(+x - v) > 1e-12 || k === 1) ra.push(x.replace('.', ','), x); });
+      if (Math.abs(v * 100 - Math.round(v * 100)) < 1e-9) ra.push(Math.round(v * 100) + ' phần trăm', Math.round(v * 100) + '%');
+    }
+    return ra;
+  }
   m = /^(\d+)[.,](\d+)$/.exec(s);
   if (m) {
     var tung = m[2].split('').map(function (c) { return CH[+c]; }).join(' ');
@@ -482,7 +492,7 @@ function giaTriDapAn_(dap) {
 function tinhRutMau_(ts, kb) {
   ts = ts || {};
   var de = String((kb && kb.de_bai) || ''), sua = [];
-  var coBiDe = /viên bi|\bbi\b|quả cầu|quả bóng/i.test(de);
+  var coBiDe = /viên bi|(?:^|[^a-zà-ỹ0-9_])bi(?![a-zà-ỹ0-9_])|quả cầu|quả bóng/i.test(de);
   // v102.1: AI ghi vat="bi" cho đề không có bi (trạm phát tín hiệu, học sinh...) -> bỏ, suy lại từ đề
   var vat = /^(the|bi|xuc_xac)$/.test(ts.vat) && !(ts.vat === 'bi' && !coBiDe) ? ts.vat : /xúc xắc/i.test(de) ? 'xuc_xac' : coBiDe ? 'bi' : 'the';
   if (vat === 'bi') return {vat: 'bi', sua: sua};   // bi cùng màu không đánh số: nhóm theo số lượng là đúng bản chất (Python dựng chi tiết)

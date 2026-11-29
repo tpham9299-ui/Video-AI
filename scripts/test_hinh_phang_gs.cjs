@@ -101,6 +101,7 @@ const kbThieuA = moi();
 const pd = kbThieuA.hinh_phang_chuan.phep_dung;
 pd[0] = {id: 'd1', loai: 'duong_tron', tam: 'O'};
 pd[1] = {id: 'd2', loai: 'chan_duong_cao', ten: 'H', tu: 'A', xuong: 'BC'};
+kbThieuA.de_bai = 'Cho đường tròn (O) và các điểm A, B, C trên đường tròn.';   // v102.2: đề không nêu tên hình gốc -> không tự suy nạp, vẫn phải chặn
 const loiPy = kiemHinhPhangMay_(kbThieuA);
 const loiD2 = 'HP_DIEM_KHONG_TON_TAI: phép dựng 2/d2: điểm A chưa được dựng trước bước này';
 kiem('cầu nối Python trả đúng lỗi dùng A trước khi dựng ở d2',
@@ -130,6 +131,11 @@ kiem('cổng chốt: bài chuẩn -> 0 lỗi', ctx.chotHinhHocTruocLuu_(kbChot).
 const kbChotA = JSON.parse(JSON.stringify(kbChot));
 kbChotA.hinh_phang_chuan.phep_dung[0] = {id: 'd1', loai: 'duong_tron', tam: 'O'};
 kbChotA.hinh_phang_chuan.phep_dung[1] = {id: 'd2', loai: 'chan_duong_cao', ten: 'H', tu: 'A', xuong: 'BC'};
+const kbChotTuVa = JSON.parse(JSON.stringify(kbChotA));
+kbChotA.de_bai = 'Cho đường tròn (O) và các điểm A, B, C trên đường tròn.';   // v102.2: đề không nêu tên hình gốc
+kbChotTuVa.de_bai = 'Cho tam giác ABC nội tiếp đường tròn (O). Gọi H là chân đường cao kẻ từ A.';
+kiem('v102.2 cổng chốt: đề nêu "tam giác ABC nội tiếp (O)" mà bước 1 chỉ (O) -> TỰ SUY NẠP đỉnh gốc, hết HP_DIEM_KHONG_TON_TAI cho A/B/C',
+  !ctx.chotHinhHocTruocLuu_(kbChotTuVa).some((x) => /^HP_DIEM_KHONG_TON_TAI.*điểm [ABC] /.test(x)) && kbChotTuVa.hinh_phang_chuan.phep_dung[0].loai === 'tam_giac_noi_tiep');
 kiem('cổng chốt: bước 1 chỉ (O), bước 2 dùng A -> chặn HP_DIEM_KHONG_TON_TAI', ctx.chotHinhHocTruocLuu_(kbChotA).some((x) => x === loiD2));
 ctx.kiemHinhPhangMay_ = undefined;
 kiem('cổng chốt: không có Python vẫn chặn bằng bản JS thứ tự dựng', ctx.chotHinhHocTruocLuu_(kbChotA).some((x) => x === loiD2));

@@ -236,7 +236,7 @@ function tinhTrangUuTien_() {
 }
 
 function huyUuTien_(chat) {
-  var khoa = LockService.getScriptLock();
+  var khoa = khoaScript_();
   var coKhoa = khoa.tryLock(4000);
   try {
     var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TEN_HANG_DOI);

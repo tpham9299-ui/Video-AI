@@ -162,7 +162,13 @@ function yeuCauKienThucLop_(lop, mon) {
   if (mon === 'XAC_SUAT') riengMon = CHUONG_TRINH[l] || '';
   else if (mon === 'THUC_TE') riengMon = CHUONG_TRINH_THUC_TE[l] || '';
   else if (mon === 'HINH_HOC' && typeof chuongTrinhHinh_ === 'function') riengMon = chuongTrinhHinh_(l);
-  return 'QUY ĐỊNH BẮT BUỘC KIẾN THỨC LỚP ' + l + ' (GDPT 2018 — VI PHẠM SẼ BỊ LOẠI NGAY):\n' +
+  // v102.2: chốt 1 dòng ngay đầu prompt giải BP1 (gốc lỗi VI_PHAM_CHUONG_TRINH_LOP ở BP2 là lời giải BP1 đã vượt lớp)
+  var chot = {
+    '10': 'CHỐT LỚP 10: KHÔNG đạo hàm (không f\'(x), y\'=0), KHÔNG cấp số cộng / cấp số nhân / dãy số / lim (bài tăng theo kỳ: nhân lặp từng kỳ hoặc lũy thừa số mũ nguyên a·q^n, TUYỆT ĐỐI không gọi tên "cấp số nhân"), KHÔNG logarit, KHÔNG biến cố độc lập / quy tắc nhân xác suất (chỉ xác suất cổ điển n(A)/n(Ω)). GTLN/GTNN dùng đỉnh parabol hoặc Cauchy.',
+    '11': 'CHỐT LỚP 11: KHÔNG bảng biến thiên, KHÔNG cho y\'=0 để tìm cực trị / GTLN / GTNN (dùng tam thức bậc hai, Cauchy, lượng giác), KHÔNG tích phân, KHÔNG Oxyz, KHÔNG P(A|B) / Bayes.',
+    '12': 'CHỐT LỚP 12: được dùng toàn bộ THPT, KHÔNG số phức.'
+  }[l] || '';
+  return (chot ? chot + '\n' : '') + 'QUY ĐỊNH BẮT BUỘC KIẾN THỨC LỚP ' + l + ' (GDPT 2018 — VI PHẠM SẼ BỊ LOẠI NGAY):\n' +
     (riengMon ? '- Trọng tâm môn lớp ' + l + ': ' + riengMon + '.\n' : '') +
     '- Kiến thức ĐƯỢC PHÉP dùng: ' + ct.duoc_phep + '\n' +
     '- Kiến thức CẤM TUYỆT ĐỐI (không dùng kiến thức lớp trên hoặc phần đã bỏ): ' + ct.cam_tuyet_doi;
@@ -228,6 +234,12 @@ function kiemTraViPhamLop_(duLieu, lop, mon, deBai) {
   }
   return loi;
 }
+// v102.2: tách vi phạm lớp RÕ RỆT (dùng hẳn công cụ lớp trên: số phức, tích phân, Oxyz, bảng biến thiên, Bayes, đạo hàm lớp 10, y'=0 lớp 11)
+// khỏi NGHI NGỜ NHẸ (một từ khóa có thể chỉ là cách gọi tên: cấp số, logarit, biến cố hợp/độc lập, đường-mặt lớp 10, đồng biến).
+// BP2 chỉ chặn loại rõ rệt; loại nhẹ là cảnh báo mềm.
+function laViPhamLopNhe_(thongBao) {
+  return /cấp số|logarit|biến cố hợp|hình học không gian đường-mặt|xét đồng biến/i.test(String(thongBao || ''));
+}
 
 /* ===================== CÀI ĐẶT BAN ĐẦU ===================== */
 
@@ -257,9 +269,15 @@ function caiDatTrigger() {
 }
 
 var _GIU_KHOA_ = 0;
+// v102.2: mã .gs cũng chạy trong Node vm (sinh_de_gh.js / chay_bp1.js) nơi KHÔNG có LockService
+// -> trả khóa giả (1 tiến trình, không tranh chấp) thay vì sập "LockService is not defined" (VIDEO_10P_LOI / SINH_DE_GH_LOI).
+function khoaScript_() {
+  if (typeof LockService !== 'undefined' && LockService && typeof LockService.getScriptLock === 'function') return LockService.getScriptLock();
+  return {tryLock: function () { return true; }, waitLock: function () {}, releaseLock: function () {}, hasLock: function () { return true; }};
+}
 function voiKhoa_(ms, fn) {
   if (_GIU_KHOA_ > 0) return fn();
-  var lk = LockService.getScriptLock();
+  var lk = khoaScript_();
   if (!lk.tryLock(ms || 15000)) return null;
   _GIU_KHOA_++;
   try { return fn(); }
@@ -1210,6 +1228,9 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
         }
         // Hết lỗi nặng thì đi tiếp ngay sang cửa AI chấm tiêu chí (gộp sửa các lưu ý nhẹ vào cùng 1 vòng nếu AI chấm cần sửa, tiết kiệm 1-2 lượt Gemini).
         if (!dg.nang.length) break;
+        // v102.2: chỉ tốn 1 lượt AI sửa khi còn lỗi CỬA CỨNG hoặc lỗi hiển thị (TeX / mã thô); lỗi mềm khác để máy tự vá + cảnh báo
+        var locVong = typeof locCuaCungBP2_ === 'function' ? locCuaCungBP2_(dg.nang) : {chan: dg.nang, mem: []};
+        if (!locVong.chan.length && !dg.nang.some(function (x) { return /^(?:TEX_|MA_THO_HIEN_THI)/.test(String(x)); })) break;
         var chiLoiTex = dg.nang.every(function (x) { return /^TEX_/.test(String(x)); });
         if (chiLoiTex && daSuaTexAI) break;
         if (lanSua >= maxSua) break;
@@ -1225,6 +1246,13 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
         }
         if (kbMoi && Array.isArray(kbMoi.canh) && kbMoi.canh.length) kb = kbMoi;
         lanSua++;
+      }
+      // v102.2 CẮT GIẢM CỔNG CHẶN: chỉ lỗi thuộc 3 cửa cứng (cấu trúc / bộ giải hình, đáp án sai, vượt lớp rõ rệt) mới loại bài;
+      // mọi lỗi tĩnh còn lại hạ thành cảnh báo (vẫn ghi nhật ký) và kịch bản đi tiếp sang AI chấm.
+      if (dg.nang.length && typeof locCuaCungBP2_ === 'function') {
+        var locDg = locCuaCungBP2_(dg.nang);
+        if (locDg.mem.length) nhatKy_('CUA_MEM_BP2', r.id + ': hạ ' + locDg.mem.length + ' lỗi tĩnh thành cảnh báo (không loại bài): ' + locDg.mem.map(function (x) { return String(x).split(':')[0]; }).slice(0, 8).join(', '));
+        dg = {nang: locDg.chan, nhe: locDg.mem.map(function (x) { return x + ' [cảnh báo: không chặn kịch bản]'; }).concat(dg.nhe || [])};
       }
       if (dg.nang.length) {
         luuNhapKichBan_(r.id, kb);
@@ -1245,6 +1273,7 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
             kb.canh = canhGT;
             chuanBiKichBan_(kb, r, ctxSua);
             var dgGT = danhGiaKichBan_(kb, r.dap_an, r.mon, hinhDe, spham, r.de_bai, r.lop);
+            if (dgGT.nang.length && typeof locCuaCungBP2_ === 'function') dgGT = {nang: locCuaCungBP2_(dgGT.nang).chan, nhe: dgGT.nhe};
             if (dgGT.nang.length) { kb = JSON.parse(kbLuu); nhatKy_('KICH_BAN_GIAI_THICH', r.id + ': bỏ cảnh giải thích bổ sung (' + dgGT.nang.map(function (x) { return String(x).split(':')[0]; }).join(', ') + ')'); }
             else { dg = dgGT; nhatKy_('KICH_BAN_GIAI_THICH', r.id + ': đã thêm cảnh giải thích công thức, nay ' + demCanhGiaiThich_(kb) + ' cảnh, tổng ' + kb.canh.length + ' cảnh'); }
           }
@@ -1317,6 +1346,13 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
           tuCuuTang2_(kb, r, 'CONG_LOC_SOM_BP2_CHOT');
           chuanBiKichBan_(kb, r, ctxSua);
           loiPF = congLocSomBP2_(kb, r);
+        }
+        // v102.2: Pre-flight chỉ còn chặn cửa cứng (đáp án sai / ngày ISO / kịch bản rỗng); TeX, mã thô, thiếu hình T2 đã qua
+        // tự vá + 1 lần AI sửa + tự cứu Lớp 3 -> còn sót thì chỉ cảnh báo (BP3 Cửa 2 + Mắt thần + Auto-Heal xử lý tiếp).
+        if (loiPF.length && typeof locCuaCungBP2_ === 'function') {
+          var locPF = locCuaCungBP2_(loiPF);
+          if (locPF.mem.length) nhatKy_('CUA_MEM_BP2', r.id + ': Pre-flight còn ' + locPF.mem.length + ' cảnh báo (không loại bài): ' + locPF.mem.slice(0, 3).join('; ').slice(0, 220));
+          loiPF = locPF.chan;
         }
         if (loiPF.length) {
           // v102.1 trần sửa thống nhất = 1: đã sửa 1 lần mà vẫn lỗi -> dừng ngay, không lưu nháp để đốt thêm lượt ở run sau
@@ -4359,7 +4395,7 @@ function caiDatTriggerDon() {
 
 function chayDonDep() {
   var han = Date.now() + GIOI_HAN_DON_VIDEO_MS_;
-  var khoa = LockService.getScriptLock();
+  var khoa = khoaScript_();
   if (!khoa.tryLock(5000)) return;   // đang có lần chạy chính thì bỏ qua
   _GIU_KHOA_++;
   var canVe = false, tinDon = '', chatDon = '';
@@ -5154,7 +5190,7 @@ var DE_SGK_DEN_ = [
   ['cat_goc_gap_hop', function (t) { return /cắt\s*(?:bỏ\s*|đi\s*)?(?:ở\s*)?(?:4|bốn)\s*góc|cắt\s*(?:bỏ\s*)?(?:4|bốn)\s*hình\s*vuông/.test(t) && /(gấp|gập|hộp|thùng)/.test(t); }],
   ['gia_ve_rap', function (t) { return /vé/.test(t) && /(rạp|xem phim|nhà hát|ca nhạc|buổi diễn|chiếu phim)/.test(t) && /(tăng|giảm|hạ)\s*(?:giá|thêm|đi|\d)/.test(t); }],
   ['rut_bi_don_gian', function (t) {
-    return /(viên bi|quả bi|\bbi\b|quả cầu)/.test(t) && /(hộp|túi|bình|giỏ)/.test(t) && /(lấy|rút|bốc|chọn)/.test(t) && t.length < 260 &&
+    return /(viên bi|quả bi|(?:^|[^a-zà-ỹ0-9_])bi(?![a-zà-ỹ0-9_])|quả cầu)/.test(t) && /(hộp|túi|bình|giỏ)/.test(t) && /(lấy|rút|bốc|chọn)/.test(t) && t.length < 260 &&
       !/(biết rằng|với điều kiện|lần lượt[^.]*đến khi|đổi|chuyển|bỏ lại|hai hộp|2 hộp|ba hộp|3 hộp|nghịch lý|bất ngờ|ít nhất bao nhiêu|trò chơi|cược)/.test(t);
   }],
   ['nang_suat_voi_nuoc', function (t) {

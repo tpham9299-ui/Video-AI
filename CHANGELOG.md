@@ -638,3 +638,9 @@
 - 4 mẫu (kien_bo_hop, gap_nhau_xs, am_vuong_de, giao_diem_mnp) chụp lưới + bìa, vá 5 lỗi nghiêm trọng (defaultProps "4 dây cáp" lẫn vào hình phẳng; bìa: tiêu đề đè huy hiệu, lộ T3, trang trí XS đè chữ; phụ đề đè ô ĐỀ lúc chuyển Intro) và 13 lỗi trung bình (dấu nước, ngắt phụ đề, T3 sát phụ đề, bóng Intro, T1 hình học, camera ép mép, CTA, dấu phẩy thập phân, safe zone bìa, điểm lơ lửng Intro, khung Cửa 2, nhãn Manim).
 - Lưu ý: `ve25d.py` chạy trong hộp cát tu_sinh_svg → KHÔNG import thêm module (từng làm `TS_LOI_CHAY` rơi về sân khấu dự phòng).
 
+
+## v102.2 Cắt giảm cổng chặn BP2 (29/11)
+- Gốc lỗi `DAP_AN_CUOI_SAI` "2/3" != "2/3": `coDapSo_` dùng `Number("2/3")` = NaN -> thêm `dapAnKhopToan_` (rac / a/b / thập phân / %, bóc ký tự ẩn).
+- `VIDEO_10P_LOI` / `SINH_DE_GH_LOI`: `sinh_de_gh.js` thiếu mock `LockService` -> mock + `khoaScript_()`. `DRIVE_KICH_BAN` trên GitHub: `thuMucKhoKichBan_` gọi `DriveApp.getFoldersByName` không có mock -> chay_bp1 trỏ về thư mục giả.
+- `hop_bi` cho bài xét nghiệm: regex JS `bi` khớp "biết" (6 chỗ .gs) + ví dụ prompt "vd hop_bi -> luoi_o" -> sửa biên từ tiếng Việt, đổi ví dụ trung tính.
+- BP2 còn 3 cửa cứng (xem CLAUDE.md 4b). Nghiệm thu `nghiem_thu_bp2_v102_2.cjs`: mã cũ 0/4 đậu, mã mới 4/4 đậu BP2 + 4/4 `chuanbi.py --gia-lap`.

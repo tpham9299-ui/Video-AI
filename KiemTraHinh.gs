@@ -997,7 +997,9 @@ function danhGiaKichBan_(kb, dapAn, mon, coHinhDe, sanPham, deGoc, lop) {
   if (lopKT && typeof kiemTraViPhamLop_ === 'function') {
     kiemTraViPhamLop_(kb, lopKT, mon, deGoc).forEach(function (vp) {
       var lChuan = typeof chuanLop_ === 'function' ? chuanLop_(lopKT) : lopKT;
-      nang.push('VI_PHAM_CHUONG_TRINH_LOP: ' + vp + ' Viết lại toàn bộ công thức và lời thoại chỉ dùng đúng kiến thức lớp ' + lChuan + '.');
+      // v102.2: nghi ngờ nhẹ (từ khóa có thể chỉ là cách gọi tên) -> cảnh báo mềm; dùng hẳn công cụ lớp trên mới là lỗi cứng
+      if (typeof laViPhamLopNhe_ === 'function' && laViPhamLopNhe_(vp)) nhe.push('CANH_BAO_LOP_NHE: ' + vp + ' (nghi ngờ nhẹ, nên diễn đạt bằng kiến thức lớp ' + lChuan + ').');
+      else nang.push('VI_PHAM_CHUONG_TRINH_LOP: ' + vp + ' Viết lại toàn bộ công thức và lời thoại chỉ dùng đúng kiến thức lớp ' + lChuan + '.');
     });
   }
   var them = function (ds, loi) { if (loi) ds.push(loi); };
@@ -1031,7 +1033,8 @@ function danhGiaKichBan_(kb, dapAn, mon, coHinhDe, sanPham, deGoc, lop) {
   if (laDai10P && (tong < 540 || tong > 660)) nang.push('THOI_LUONG_CHUYEN_DE: lời giảng ước tính ' + tong + ' giây, cần 540–660 giây. Điều chỉnh nội dung từng chương.');
   if (!laDai10P && tong > gioiHan * 1.15) nang.push('QUA_DAI_' + tong + '_GIAY');
   else if (tong > gioiHan) nhe.push('QUA_DAI_' + tong + '_GIAY');
-  if (String(kb.dap_an_cuoi).replace(/\s/g, '') !== dapAn) nang.push('DAP_AN_CUOI_SAI');
+  if (dapAn !== undefined && dapAn !== null && String(dapAn).trim() && !dapAnKhopToan_(kb.dap_an_cuoi, dapAn) && !coDapSo_(String(kb.dap_an_cuoi || ''), dapAn))
+    nang.push('DAP_AN_CUOI_SAI: dap_an_cuoi ("' + String(kb.dap_an_cuoi || '').slice(0, 40) + '") không khớp đáp án chuẩn ("' + String(dapAn).slice(0, 40) + '").');
 
   var banVeDau = kb.mo_hinh_3d || kb.canh[0].mo_hinh_3d || (kb.canh[1] && kb.canh[1].mo_hinh_3d);
   var coBanVeDau = banVeDau && Array.isArray(banVeDau.chi_tiet) && banVeDau.chi_tiet.length > 0;
@@ -1100,7 +1103,7 @@ function danhGiaKichBan_(kb, dapAn, mon, coHinhDe, sanPham, deGoc, lop) {
       if (v.loai === 'the') return (Array.isArray(v.ds) && v.ds.length >= 2) || Number(v.so_luong) >= 2;
       return CHU_THUAN_.indexOf(v.loai) < 0;
     }) || (c.giu_san_khau && j > 0);
-    if (!coVat) nang.push('DE_BAI_CHI_CO_CHU_CANH_' + (j + 1) + ': cảnh đề bài chỉ có khung chữ. Phải vẽ VẬT THẬT của đề (' + (thucTe ? 'canh_that với vật thật' : 'the (tấm thẻ đánh số), hop_bi (hộp bi), xuc_xac, dong_xu, the_bai, nguoi, vong_quay...') + ') - thẻ ĐỀ CHO / CẦN TÌM máy đã tự hiện, không cần nhắc lại bằng chữ trên sân khấu.');
+    if (!coVat) nang.push('DE_BAI_CHI_CO_CHU_CANH_' + (j + 1) + ': cảnh đề bài chỉ có khung chữ. Phải vẽ VẬT THẬT của đề (' + (thucTe ? 'canh_that với vật thật' : 'đúng vật của đề: the (tấm thẻ đánh số), hop_bi (CHỈ khi đề có bi thật), xuc_xac, dong_xu, the_bai, nguoi, vong_quay; đề không có vật (xét nghiệm, tỉ lệ...) -> luoi_o / bieu_do_cot...') + ') - thẻ ĐỀ CHO / CẦN TÌM máy đã tự hiện, không cần nhắc lại bằng chữ trên sân khấu.');
   });
   var hinhHocMon = String(mon || '').toUpperCase() === 'HINH_HOC';
   if (hinhHocMon) {
@@ -1279,8 +1282,49 @@ function chuaDapSoChinhXac_(dong, dapAn) {
   var tol = Math.max(1e-6, 1e-6 * Math.abs(dung));
   return so.some(function (x) { return isFinite(x) && Math.abs(x - dung) <= tol; });
 }
-// Dòng công thức có chứa đáp số không (chấp nhận 12.5, 12,5, 12{,}5).
+// v102.2: CHUẨN HÓA GIÁ TRỊ TOÁN HỌC CỦA ĐÁP ÁN (sửa lỗi "2/3" không khớp "2/3": Number("2/3") = NaN nên mọi đáp án phân số đều bị báo sai).
+// Bóc ký tự ẩn / ngoặc kép / khoảng trắng đặc biệt, đọc \frac{a}{b} | \dfrac | a/b | thập phân (, hoặc .) | phần trăm -> mảng giá trị số.
+function chuanChuoiDapAn_(s) {
+  return String(s == null ? '' : s).normalize('NFC')
+    .replace(/[​-‏⁠﻿­]/g, '').replace(/[   ]/g, ' ')
+    .replace(/^[\s'"`“”‘’«»]+|[\s'"`“”‘’«»]+$/g, '')
+    .replace(/\\left|\\right|\\displaystyle|\\,|\\;|\\!|\\ |~/g, '').replace(/\{,\}/g, ',').replace(/−|–/g, '-')
+    .replace(/\s+/g, ' ').trim();
+}
+function mangGiaTriDapAn_(s) {
+  var t = chuanChuoiDapAn_(s), ra = [];
+  var them = function (a, b) { var x = Number(a), y = Number(b); if (isFinite(x) && isFinite(y) && y !== 0) ra.push(x / y); };
+  t = t.replace(/(-?)\\[dt]?frac\s*\{\s*(-?\d+(?:[.,]\d+)?)\s*\}\s*\{\s*(\d+(?:[.,]\d+)?)\s*\}/g, function (_m, am, a, b) {
+    them((am ? '-' : '') + a.replace(',', '.'), b.replace(',', '.')); return ' ';
+  });
+  t = t.replace(/(^|[^\d.,])(-?\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)(?![\d])/g, function (_m, dau, a, b) {
+    them(a.replace(',', '.'), b.replace(',', '.')); return dau + ' ';
+  });
+  t = t.replace(/(\d) (?=\d{3}(?!\d))/g, '$1');   // phân cách nghìn bằng khoảng trắng "138 548" (KHÔNG đụng dấu chấm: 0.667 là thập phân)
+  (t.match(/-?\d+(?:[.,]\d+)?\s*%?/g) || []).forEach(function (x) {
+    var pt = /%$/.test(x), v = Number(x.replace('%', '').trim().replace(',', '.'));
+    if (isFinite(v)) { ra.push(v); if (pt) ra.push(v / 100); }
+  });
+  return ra;
+}
+// Hai đáp án bằng nhau về mặt toán học: trùng chuỗi đã chuẩn hóa HOẶC có giá trị số trùng nhau (dung sai theo số chữ số thập phân hiển thị).
+function dapAnKhopToan_(a, b) {
+  var sa = chuanChuoiDapAn_(a), sb = chuanChuoiDapAn_(b);
+  if (!sa || !sb) return false;
+  var gon = function (s) { return s.replace(/\s+/g, '').replace(/\\dfrac|\\tfrac/g, '\\frac').toLowerCase(); };
+  if (gon(sa) === gon(sb)) return true;
+  var va = mangGiaTriDapAn_(sa), vb = mangGiaTriDapAn_(sb);
+  if (!va.length || !vb.length) return false;
+  var le = function (s) { var m = String(s).match(/[.,](\d+)(?!\d)/g) || []; return m.length ? Math.max.apply(null, m.map(function (x) { return x.length - 1; })) : 0; };
+  var leMin = Math.min(le(sa) || 99, le(sb) || 99);
+  var tolLamTron = leMin < 99 ? 0.5 * Math.pow(10, -leMin) + 1e-9 : 0;
+  return va.some(function (x) {
+    return vb.some(function (y) { return Math.abs(x - y) <= Math.max(1e-9, 1e-6 * Math.max(Math.abs(x), Math.abs(y)), tolLamTron); });
+  });
+}
+// Dòng công thức có chứa đáp số không (chấp nhận 12.5, 12,5, 12{,}5; v102.2: cả phân số 2/3, \frac{2}{3}).
 function coDapSo_(dong, dapAn) {
+  if (!laDapSo_(dapAn) && mangGiaTriDapAn_(dapAn).length) return dapAnKhopToan_(dong, dapAn);
   var t = String(dong).replace(/\{,\}/g, ',').replace(/\\,|\\ |~/g, '').replace(/(\d)[\s.](?=\d{3}(\D|$))/g, '$1');   // bỏ dấu phân cách nghìn "138 548"
   var dung = Number(String(dapAn).trim().replace(',', '.'));
   var so = (t.match(/-?\d+(?:[.,]\d+)?/g) || []).map(function (x) { return Number(x.replace(',', '.')); });
@@ -1861,7 +1905,7 @@ function taoVatXacSuatTheoDe_(de, idx) {
   return vatTrungTinhXacSuat_(de, idx);
 }
 function laDeCoBi_(s) {
-  return /\bbi\b|viên\s+bi|quả\s+bóng|quả\s+cầu|bóng\s+(?:màu|đỏ|xanh|vàng|trắng|đen)|bốc\s+thăm|(?:hộp|túi|bình)\s+(?:kín\s+)?(?:đựng|chứa)\s+(?:\d+\s+)?(?:viên|quả|bi|bóng)/i.test(String(s || ''));
+  return /(?:^|[^a-zà-ỹ0-9_])bi(?![a-zà-ỹ0-9_])|viên\s+bi|quả\s+bóng|quả\s+cầu|bóng\s+(?:màu|đỏ|xanh|vàng|trắng|đen)|bốc\s+thăm|(?:hộp|túi|bình)\s+(?:kín\s+)?(?:đựng|chứa)\s+(?:\d+\s+)?(?:viên|quả|bi|bóng)/i.test(String(s || ''));
 }
 // Biểu đồ thanh trung tính: mỗi đối tượng được đặt tên (A, B, C...) một cột xác suất lấy từ đề; không có tên -> biến cố A / Ā.
 function vatTrungTinhXacSuat_(de, idx) {
@@ -3331,8 +3375,8 @@ function suyKhuon_(kb, r) {
   var so = function (x) { var v = parseFloat(String(x).replace(',', '.')); return isFinite(v) ? v : undefined; };
   var m;
   if (/mặt cầu/.test(t) && /oxyz|tọa độ/.test(t) && lop === '12') return {khuon: 'hai_mat_cau_oxyz', tham_so: {}};
-  if (/(thẻ|lá bài|viên bi|quả bóng|\bbi\b|quả cầu)/.test(t) && (mon === 'XAC_SUAT' || /xác suất/.test(t))) {
-    var bi = /viên bi|\bbi\b|quả bóng|quả cầu/.test(t), ts = {vat: bi ? 'bi' : 'the'};
+  if (/(thẻ|lá bài|viên bi|quả bóng|(?:^|[^a-zà-ỹ0-9_])bi(?![a-zà-ỹ0-9_])|quả cầu)/.test(t) && (mon === 'XAC_SUAT' || /xác suất/.test(t))) {
+    var bi = /viên bi|(?:^|[^a-zà-ỹ0-9_])bi(?![a-zà-ỹ0-9_])|quả bóng|quả cầu/.test(t), ts = {vat: bi ? 'bi' : 'the'};
     m = /(?:từ|đánh số)\s*1\s*(?:đến|tới|-)\s*(\d+)/.exec(t) || /(\d+)\s*(?:tấm\s*)?(?:thẻ|viên bi)/.exec(t);
     if (m) ts.N = Number(m[1]);
     m = /(?:lấy|chọn|rút|bốc)\s*(?:ra\s*)?(?:ngẫu nhiên\s*)?(?:đồng thời\s*|cùng lúc\s*)?(\d+)/.exec(t);
@@ -4064,7 +4108,7 @@ function congLocSomBP2_(kb, r) {
   }
   if (!daGoc && !daCuoi) {
     loi.push('DAP_AN_CUOI_SAI: thiếu đáp án của bài toán.');
-  } else if (daGoc && daCuoi && typeof coDapSo_ === 'function' && !coDapSo_(daCuoi, daGoc) && !coDapSo_(daGoc, daCuoi)) {
+  } else if (daGoc && daCuoi && !dapAnKhopToan_(daCuoi, daGoc) && !coDapSo_(daCuoi, daGoc) && !coDapSo_(daGoc, daCuoi)) {
     loi.push('DAP_AN_CUOI_SAI: dap_an_cuoi ("' + catTheoTu_(daCuoi, 40) + '") không khớp đáp án chuẩn ("' + catTheoTu_(daGoc, 40) + '").');
   }
   ((kb._v96_loi || []).filter(function (x) { return /^XS_SAI_DAP_SO/.test(String(x)); })).forEach(function (x) { loi.push(x); });
@@ -4212,6 +4256,31 @@ function tuSuaKhongGian_(kb, r) {
   return sua;
 }
 
+// v102.2: tự chèn bước 1 "toan_canh" khi hinh_khong_gian thiếu bước mở đề hoặc chỉ có 1 bước (kb đã vá đi tiếp sang bộ giải Python và BP3).
+// Bước chèn trỏ tới cảnh đề bài (hoặc cảnh đầu), góc toan_canh, không có moc_xoay (bước 1 xoay ngay đầu cảnh). Trả mô tả đã vá hoặc ''.
+function tuChenToanCanhKG_(kb) {
+  var hkg = kb && kb.hinh_khong_gian;
+  if (!hkg || typeof hkg !== 'object') return '';
+  if (!Array.isArray(hkg.buoc)) hkg.buoc = [];
+  var b0 = hkg.buoc[0];
+  var laToanCanh = function (b) {
+    var xs = b && (Array.isArray(b.xoay) ? b.xoay : (b.xoay && typeof b.xoay === 'object' ? [b.xoay] : []));
+    return !!(xs && xs.length && xs.every(function (x) { return x && String(x.goc_nhin || x.che_do || 'toan_canh') === 'toan_canh'; }));
+  };
+  if (hkg.buoc.length >= 2 && laToanCanh(b0)) return '';
+  if (hkg.buoc.length >= 2 && b0 && (!Array.isArray(b0.xoay) || !b0.xoay.length)) { b0.xoay = [{goc_nhin: 'toan_canh'}]; return 'bước 1 thiếu góc -> toan_canh'; }
+  if (hkg.buoc.length >= 2) return '';
+  var canh = Array.isArray(kb.canh) ? kb.canh : [];
+  var iDe = -1;
+  canh.forEach(function (c, i) { if (iDe < 0 && c && /de_bai/.test(String(c.loai || ''))) iDe = i; });
+  if (iDe < 0) iDe = 0;
+  var cDe = canh[iDe] || {};
+  var soCanh = cDe.so || iDe + 1;
+  if (hkg.buoc.length === 1 && laToanCanh(b0) && Number(b0.canh) === Number(soCanh)) return '';
+  hkg.buoc.unshift({canh: soCanh, nhan: 'Đề bài', tieu_de: 'Nhìn toàn cảnh hình', xoay: [{goc_nhin: 'toan_canh'}], tu_va: true});
+  return 'chèn bước 1 toan_canh (cảnh ' + soCanh + ') trước ' + (hkg.buoc.length - 1) + ' bước sẵn có';
+}
+
 // Lỗi cứng bài không gian chuẩn (thay kiemTraKichBanManim_ khi có hinh_khong_gian): đặc tả, moc_xoay, đọc lặp đề / cụt công thức (v96),
 // bộ giải máy (KG_* từ scripts/giai_hinh_khong_gian.py qua chay_bp1.js; Apps Script thật không có Python -> chuanbi.py chặn lại).
 function kiemKhongGian_(kb) {
@@ -4226,7 +4295,10 @@ function kiemKhongGian_(kb) {
       });
     });
   } else if (!hkg.khoi || typeof hkg.khoi !== 'object' || !hkg.khoi.loai) nang.push('KG_THIEU_DAC_TA: hinh_khong_gian thiếu "khoi" (loại khối, đáy, chân đường cao).');
-  if (!Array.isArray(hkg.buoc) || hkg.buoc.length < 2) nang.push('KG_THIEU_DAC_TA: hinh_khong_gian cần >= 2 bước (bước 1 mở đề toan_canh + các bước giải có xoay).');
+  // v102.2: thiếu bước mở đề / chỉ 1 bước -> TỰ VÁ bằng code (chèn bước 1 toan_canh) thay vì loại kịch bản
+  var vaToanCanh = tuChenToanCanhKG_(kb);
+  if (vaToanCanh) nhe.push('KG_TU_VA_TOAN_CANH: ' + vaToanCanh + ' [cảnh báo: không chặn kịch bản]');
+  if (!Array.isArray(hkg.buoc) || !hkg.buoc.length) nang.push('KG_THIEU_DAC_TA: hinh_khong_gian không có bước dựng nào (cần bước 1 mở đề toan_canh + các bước giải có xoay).');
   var canhSo = {};
   (kb.canh || []).forEach(function (c, i) { if (c) canhSo[String(c.so || i + 1)] = c; });
   var conTro = {}, viTri = [];

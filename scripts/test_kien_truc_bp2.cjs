@@ -67,24 +67,32 @@ t('76 % (biên dưới), 0 lỗi cứng, quy_tac_hoc = 6 -> ĐẬU', () => {
   const kq = ctx.tinhDapUngKb_({diem: d}, ds);
   assert.equal(kq.dat, true, JSON.stringify(kq.nang) + ' ' + kq.phan_tram);
 });
-t('74 % (TT261128-043740-0) -> chỉ cửa mềm chưa đạt (không phải lỗi cứng)', () => {
+t('v102.2: 74 % (TT261128-043740-0) -> ĐẬU (ngưỡng thông luồng 70 %); dưới 70 % -> chỉ cửa mềm chưa đạt', () => {
   const d = diemCho(7, {quy_tac_hoc: 6, ke_chuyen: 6, nhieu_canh: 7, loi_giai: 8, dap_an: 9, de_bai: 8});
   const kq = ctx.tinhDapUngKb_({diem: d}, ds);
-  const qd = ctx.quyetDinhKichBanBP2_(kq, []);
-  assert.ok(kq.phan_tram < 75, String(kq.phan_tram));
+  assert.ok(kq.phan_tram < 75 && kq.phan_tram >= 70, String(kq.phan_tram));
+  assert.equal(kq.nguong, 70);
+  assert.equal(ctx.quyetDinhKichBanBP2_(kq, []).dat, true);
+  const thap = ctx.tinhDapUngKb_({diem: diemCho(6, {loi_giai: 7})}, ds);
+  const qd = ctx.quyetDinhKichBanBP2_(thap, []);
+  assert.ok(thap.phan_tram < 70, String(thap.phan_tram));
   assert.equal(qd.dat, false);
   assert.equal(qd.cua, 'mem');
 });
-t('sai đáp án (dap_an = 4) dù tổng 90 % -> RỚT ở cửa cứng', () => {
+t('v102.2: AI chấm dap_an = 4 nhưng tổng 90 % -> ĐẬU (đáp án do máy so chuẩn hóa, cửa cứng 2 là DAP_AN_CUOI_SAI tĩnh)', () => {
   const kq = ctx.tinhDapUngKb_({diem: diemCho(10, {dap_an: 4})}, ds);
   assert.ok(kq.phan_tram >= 88);
-  assert.equal(kq.dat, false);
-  assert.ok(kq.nang.includes('dap_an=4'));
-  assert.equal(ctx.quyetDinhKichBanBP2_(kq, []).cua, 'cung');
+  assert.equal(kq.dat, true, JSON.stringify(kq.nang));
+  assert.ok(kq.mem.includes('dap_an=4'));
+  assert.equal(ctx.quyetDinhKichBanBP2_(kq, ['DAP_AN_CUOI_SAI: dap_an_cuoi ("3/4") không khớp đáp án chuẩn ("2/3")']).cua, 'cung');
 });
-t('sai toán (loi_giai = 5) -> RỚT; lệch hẳn minh họa (bam_de = 3) -> RỚT', () => {
-  assert.equal(ctx.tinhDapUngKb_({diem: diemCho(10, {loi_giai: 5})}, ds).dat, false);
-  assert.equal(ctx.tinhDapUngKb_({diem: diemCho(10, {bam_de: 3})}, ds).dat, false);
+t('v102.2: sai toán nghiêm trọng (loi_giai <= 3) -> RỚT; loi_giai = 5 hay bam_de = 3 / de_bai = 5 -> chỉ điểm mềm', () => {
+  const kq3 = ctx.tinhDapUngKb_({diem: diemCho(10, {loi_giai: 3})}, ds);
+  assert.equal(kq3.dat, false);
+  assert.ok(kq3.nang.includes('loi_giai=3'));
+  assert.equal(ctx.tinhDapUngKb_({diem: diemCho(10, {loi_giai: 5})}, ds).dat, true);
+  assert.equal(ctx.tinhDapUngKb_({diem: diemCho(10, {bam_de: 3})}, ds).dat, true);
+  assert.equal(ctx.tinhDapUngKb_({diem: diemCho(10, {de_bai: 5})}, ds).dat, true);
 });
 t('lỗi cứng tĩnh (XS_SAI_DAP_SO) -> RỚT dù AI chấm 95 %', () => {
   const kq = ctx.tinhDapUngKb_({diem: diemCho(10, {})}, ds);
@@ -102,11 +110,12 @@ t('aiDuyetKichBan_: thiếu / lệch số mục doi_chieu_canh -> chỉ góp ý 
   traLoiGemini = {diem: diemCho(9, {}), van_de: [], gop_y: '', doi_chieu_canh: [{canh: 1, loi: [], lech_ban_chat: false}]};
   assert.equal(ctx.aiDuyetKichBan_(J(kbXS), rXS, null).dat, true);
 });
-t('aiDuyetKichBan_: cảnh vẽ hộp bi cho bài trạm phát sóng (lech_ban_chat=true) -> RỚT', () => {
+t('v102.2: aiDuyetKichBan_: lech_ban_chat=true chỉ còn là góp ý mềm (doi_chieu_canh gỡ khỏi cửa cứng), vấn đề vẫn ghi rõ', () => {
   traLoiGemini = {diem: diemCho(9, {}), van_de: [], gop_y: '', doi_chieu_canh: kbXS.canh.map((c) => ({canh: c.so, loi: c.so === 1 ? ['vẽ hộp bi trong khi đề là 3 trạm phát tín hiệu'] : [], lech_ban_chat: c.so === 1}))};
   const kq = ctx.aiDuyetKichBan_(J(kbXS), rXS, null);
-  assert.equal(kq.dat, false);
-  assert.ok(kq.nang.includes('doi_chieu_canh'));
+  assert.equal(kq.dat, true, JSON.stringify(kq.nang));
+  assert.ok(!kq.nang.includes('doi_chieu_canh'));
+  assert.ok(kq.mem.includes('doi_chieu_canh'));
   assert.ok(/hộp bi/.test(kq.van_de[0]));
 });
 t('schema đối chiếu cảnh bắt buộc trường lech_ban_chat (để AI tách lỗi nặng / nhẹ)', () => {

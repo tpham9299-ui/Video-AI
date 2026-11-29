@@ -274,7 +274,7 @@ function doPost(e) {
   var bi = PropertiesService.getScriptProperties().getProperty('DUNG_VIDEO_SECRET');
   if (!bi || !d || d.token !== bi) return tra({ ok: false, loi: 'SAI_TOKEN' });
 
-  var khoa = LockService.getScriptLock();
+  var khoa = khoaScript_();
   if (!khoa.tryLock(30000)) return tra({ ok: false, loi: 'BAN' });   // đang ghi ngắn: GitHub sẽ thử lại
   if (typeof _GIU_KHOA_ !== 'undefined') _GIU_KHOA_++;
   try {
