@@ -15,7 +15,7 @@ import {pathToFileURL} from 'url';
 let dat = 0, hong = 0;
 const kiem = (dk, ten) => { if (dk) { dat++; console.log('  ✓', ten); } else { hong++; console.log('  ✗', ten); } };
 const nap = async (vao) => {
-  const kq = await build({entryPoints: [path.resolve(vao)], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error'});
+  const kq = await build({entryPoints: [path.resolve(vao)], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error', loader: {'.css': 'empty'}});
   fs.mkdirSync('out', {recursive: true});
   const tep = path.join(path.resolve('out'), `v1023_${path.basename(vao)}_${process.pid}.mjs`);
   fs.writeFileSync(tep, kq.outputFiles[0].text);
@@ -36,6 +36,18 @@ const py = spawnSync(PY, ['-X', 'utf8', '-c', 'import sys,json;sys.path.insert(0
 const raPy = JSON.parse(py.stdout || '[]');
 CA.forEach((x, i) => kiem(chuanHoaMaTho(x) === raPy[i] && chuanHoaMaTho(chuanHoaMaTho(x)) === chuanHoaMaTho(x), `${x} -> ${chuanHoaMaTho(x)}`));
 kiem(!/Omega(?!\})|\*/.test(chuanTex('n(Omega) = 365*364').replace(/\\Omega/g, '')), 'chuanTex (T3 / ô ghim / Outro dùng chung) đã gọi chuanHoaMaTho');
+
+const {gonXapXiChoHep} = await nap('src/chu.ts');
+const CA_HEP = [String.raw`P = \dfrac{481{.}626{.}601}{17{.}748{.}900{.}625} \approx 2{,}71\%`, String.raw`P = \dfrac{3}{4} \approx 75\%`, 'd = 13 m', String.raw`= \dfrac{481626601}{17748900625} ≈ 2,71%`];
+const pyHep = spawnSync(PY, ['-X', 'utf8', '-c', 'import sys,json;sys.path.insert(0,"scripts");from khung4tang.kiem_tra import gon_xap_xi_cho_hep as g;print(json.dumps([g(x) for x in json.loads(sys.stdin.read())]))'],
+  {input: JSON.stringify(CA_HEP), encoding: 'utf8'});
+const raHep = JSON.parse(pyHep.stdout || '[]');
+CA_HEP.forEach((x, i) => kiem(gonXapXiChoHep(x) === raHep[i], `v102.5 gonXapXiChoHep (TS) == Python: ${x} -> ${gonXapXiChoHep(x)}`));
+const {boSungDoiDapAn} = await nap('src/khung4tang/ThanhDe.tsx');
+const ghim = boSungDoiDapAn([{id: 'p', nhan: 'P = ?'}], [{t: 0, the: [{loai: 'cong_thuc', chot: true, dong: [CA_HEP[0]]}]}], 15, '');
+kiem(ghim[0].doi?.nhan === String.raw`P \approx 2{,}71\%`, 'v102.5 ô ghim mở khóa -> "P ≈ 2,71%" (không nhồi phân số khổng lồ)');
+const ghim2 = boSungDoiDapAn([{id: 'd', nhan: String.raw`d_{\min} = ?`}], [{t: 0, the: [{loai: 'cong_thuc', chot: true, dong: [String.raw`d_{\min} = 13`]}]}], 5, '');
+kiem(ghim2[0].doi?.nhan === String.raw`d_{\min} = 13`, 'v102.5 ô ghim đáp số thường giữ "d_min = 13"');
 
 console.log('2. Số bước liên tục từ BƯỚC 1 sau Intro');
 const {soBuocAnTrongIntro, soHienBuoc} = await nap('src/khung4tang/nhan_buoc.ts');

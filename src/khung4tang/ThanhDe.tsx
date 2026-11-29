@@ -12,6 +12,7 @@ import {RONG_ND} from './vung';
 import {CYAN, HO_PHACH} from './mau_v981';
 import {chaySo} from './chay_so';
 import {BAT_NHIP_HOI_HOP_DAP_AN} from './cauHinhTinhChinh';
+import {gonXapXiChoHep} from '../chu';
 
 const CHU_MO = 'rgba(230,237,245,0.78)';
 
@@ -61,7 +62,9 @@ export function boSungDoiDapAn(ds: DuKienGhim[], buoc: BuocGiai[], tChot?: numbe
       giaTri = gonPhanSoThanhDe(dapAnSach.replace(/(\d),(\d)/g, '$1{,}$2'));
     }
     if (!giaTri) return p;
-    const nhanMoi = p.nhan.includes('=') ? `${vt} = ${giaTri}` : giaTri;
+    // v102.5: phân số khổng lồ kèm xấp xỉ -> ô ghim chỉ hiện "P ≈ 2,71%" (một dòng, không co chữ)
+    const gonHep = gonXapXiChoHep(`= ${giaTri}`); // "= 3/4" giữ nguyên | "= \dfrac{481..}{17..} \approx 2{,}71\%" -> "\approx 2{,}71\%"
+    const nhanMoi = p.nhan.includes('=') ? `${vt} ${gonHep}` : gonHep.replace(/^=\s*/, '');
     return {...p, doi: {nhan: nhanMoi, t: tMo}};
   });
 }

@@ -654,3 +654,5 @@
 ## v102.4 Tách Video 10 phút sang repo Video10P (29/11)
 - Ngắt nhánh `-10P` khỏi Video-AI: `tuDongSinhVideoDaiMoiNgay_` thành no-op, `sinhDeNeuCan_`/`chanNguonBoNao_` bỏ nhánh 10P, `buocBoNao_` BP1–BP3 và `tonBoNao_` bỏ qua bài -10P cũ; `DA_SINH_10P_NGAY` rời `KHOA_DEM_BP0_`.
 - Apps Script gọi `tpham9299-ui/Video10P` (`goiWorkflowVideo10P_`, lịch `dieuPhoiVideo10P_`, Zalo `/chay10p`), nhận `callback_10p` trong `doPost`. Test mục (7) `scripts/test_bo_nao_dieu_phoi.cjs`.
+
+- v102.5: ô hẹp (dòng tóm tắt Outro, ô ghim T4) gọn phân số khổng lồ thành "P ≈ 2,71%" (`kiem_tra.gon_xap_xi_cho_hep` ↔ `chu.ts gonXapXiChoHep`); ô Đáp án lớn giữ đủ phân số. Test bổ sung trong `test_v102_3.py/.mjs`.

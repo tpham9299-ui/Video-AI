@@ -357,6 +357,21 @@ def dap_an_hien_xap_xi(dap_hien):
     return chuan_hoa_ma_tho(s) + " \\approx %s\\%%" % xx[2].replace(",", "{,}")
 
 
+_RE_PS_KHONG_LO_ = re.compile(r"(?:=\s*)?\\[dt]?frac\s*\{([\d{}.,\s]+)\}\s*\{([\d{}.,\s]+)\}\s*(?=\\approx|≈)")
+
+
+def gon_xap_xi_cho_hep(tex):
+    """Ô hẹp (dòng tóm tắt Outro / ô ghim T4): "P = \\dfrac{481{.}626{.}601}{17{.}748{.}900{.}625} \\approx 2{,}71\\%"
+    -> "P \\approx 2{,}71\\%". Chỉ gọn khi tử hoặc mẫu > 10.000 VÀ đã có xấp xỉ đi kèm; ô Đáp án lớn giữ nguyên phân số."""
+    if not isinstance(tex, str):
+        return tex
+
+    def thay(m):
+        so = [int(re.sub(r"\D", "", g) or 0) for g in (m.group(1), m.group(2))]
+        return "" if max(so) > 10000 else m.group(0)
+    return re.sub(r"\s{2,}", " ", _RE_PS_KHONG_LO_.sub(thay, tex)).strip()
+
+
 def chuan_hoa_su_pham_kb(kb):
     """Gói 4 bước v102.3 (thứ tự cố định). Trả danh sách sửa để in nhật ký."""
     if not isinstance(kb, dict):

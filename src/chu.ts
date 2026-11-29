@@ -152,6 +152,16 @@ export function inHoaGiuToan(s: string): string {
 // phân số số nguyên lớn (> 10.000) -> \dfrac{481{.}626{.}601}{17{.}748{.}900{.}625}. Idempotent.
 export const nhomNghinTex = (so: string): string => so.replace(/\B(?=(\d{3})+(?!\d))/g, '{.}');
 const RE_CAN = /(?:căn\s+bậc\s+hai(?:\s+của)?|căn\s+của|căn|sqrt)\s*\(/i;
+// v102.5 — ô hẹp (ô ghim T4): "P = \dfrac{481{.}626{.}601}{17{.}748{.}900{.}625} \approx 2{,}71\%" -> "P \approx 2{,}71\%".
+// Chỉ gọn khi tử hoặc mẫu > 10.000 và đã có xấp xỉ đi kèm. Khớp gon_xap_xi_cho_hep (scripts/khung4tang/kiem_tra.py).
+export function gonXapXiChoHep(s: string): string {
+  return String(s ?? '')
+    .replace(/(?:=\s*)?\\[dt]?frac\s*\{([\d{}.,\s]+)\}\s*\{([\d{}.,\s]+)\}\s*(?=\\approx|≈)/g, (m, a: string, b: string) =>
+      Math.max(Number(a.replace(/\D/g, '') || 0), Number(b.replace(/\D/g, '') || 0)) > 10000 ? '' : m)
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export function chuanHoaMaTho(s: string): string {
   if (typeof s !== 'string' || !s) return s;
   let x = s.replace(/(^|[^\\A-Za-z])Omega(?![A-Za-z0-9_])/g, '$1\\Omega');

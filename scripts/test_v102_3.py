@@ -96,6 +96,11 @@ kiem("không có thẻ chốt -> 'Quãng đường = ?'", kb2["khung4tang"]["de_
 kiem("đáp án ô Outro: phân số lớn kèm ≈ 2,71%",
      kt.dap_an_hien_xap_xi("481626601/17748900625") == "\\dfrac{481{.}626{.}601}{17{.}748{.}900{.}625} \\approx 2{,}71\\%")
 
+kiem(r"v102.5 ô hẹp (Outro / ghim): phân số khổng lồ -> 'P \approx 2{,}71\%'",
+     kt.gon_xap_xi_cho_hep("P = " + kt.dap_an_hien_xap_xi("481626601/17748900625")) == r"P \approx 2{,}71\%")
+kiem("v102.5 phân số nhỏ kèm xấp xỉ giữ nguyên",
+     kt.gon_xap_xi_cho_hep(r"P = \dfrac{3}{4} \approx 75\%") == r"P = \dfrac{3}{4} \approx 75\%")
+
 print("3. TTS đọc gọn số khổng lồ + thuật ngữ + cắt Intro")
 loi = tdt.rut_gon_so_khong_lo("Vậy xác suất là 481626601/17748900625, tức 481626601 phần 17748900625.")
 kiem("lời đọc -> '%s'" % loi, loi == "Vậy xác suất là xấp xỉ 2,71%.")

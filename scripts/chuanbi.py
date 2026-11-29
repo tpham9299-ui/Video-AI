@@ -2333,7 +2333,10 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
             ", ".join("%.1f" % p["t"] for p in san_khau["pha"]), (" | " + "; ".join(sua_sk[:6])) if sua_sk else ""))
         c3 = None
     out = {"tongFrame": int(round(tong * fps)), "fps": fps,
-           "mocCau": moc_cau, "tomTat": tom_tat,
+           "mocCau": moc_cau,
+           # v102.5: dòng tóm tắt Outro hẹp -> phân số khổng lồ chỉ hiện "P ≈ 2,71%" (ô Đáp án lớn giữ đủ phân số)
+           "tomTat": [dict(d, cong_thuc=__import__("khung4tang.kiem_tra", fromlist=["x"]).gon_xap_xi_cho_hep(d.get("cong_thuc")))
+                      if isinstance(d, dict) and isinstance(d.get("cong_thuc"), str) else d for d in (tom_tat or [])],
            # v95: phụ đề gọn 1 dòng MẶC ĐỊNH BẬT (tắt: env PHU_DE_4TANG=TAT hoặc CAU_HINH PHU_DE_4TANG=TAT)
            "boCuc": {"anToanTikTok": True, "phuDe": "tat" if str(os.environ.get("PHU_DE_4TANG") or "").upper() in ("0", "TAT", "OFF")
                      or str(k4.get("phu_de") or "").lower() == "tat" and str(os.environ.get("PHU_DE_4TANG") or "").upper() != "BAT" else "gon"},
