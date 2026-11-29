@@ -309,8 +309,7 @@ function demVideoDatHomNay_(hang) {
 }
 
 function sinhDeNeuCan_(sh, bc) {
-  // Tự động đảm bảo mỗi ngày luôn sinh 1 video chuyên đề dài 10 phút cho YouTube (dù hàng đợi video ngắn đã đầy)
-  try { tuDongSinhVideoDaiMoiNgay_(sh, bc); } catch (e10p) { nhatKy_('VIDEO_10P_LOI', String(e10p.message).slice(0, 180)); }
+  // Video 10 phút đã tách sang repo Video10P (BoNaoDieuPhoi.gs > dieuPhoiVideo10P_): BP0 chỉ sinh đề video ngắn.
   var che = cauHinh_('CHE_DO_NGUON');
   if (che === 'KHO_DE') return;
   var hang = docHang_(sh);
@@ -4507,7 +4506,9 @@ function laVideoDai_(r) {
 }
 
 // Tự động kiểm tra và sinh mỗi ngày đúng 1 đề Video Dài 10 Phút để dựng và đăng lên YouTube
+// ĐÃ NGẮT: video 10 phút do repo Video10P dựng (dieuPhoiVideo10P_ gọi workflow_dispatch). Giữ tên hàm để tương thích ngược.
 function tuDongSinhVideoDaiMoiNgay_(sh, bc) {
+  return;
   if (String(cauHinh_('VIDEO_10P_MOI_NGAY') || 'BAT').toUpperCase() === 'TAT') return;
   if (!conDuGoiGemini_()) return;
   var ngay = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyyMMdd');
@@ -4538,15 +4539,16 @@ function tuDongSinhVideoDaiMoiNgay_(sh, bc) {
 }
 
 // Tạo đề bài & yêu cầu sản xuất video bài giảng chuyên đề dài 10 phút (~540-660 giây, 42-50 cảnh) cho YouTube
+// /videodai, /10phut, /youtube10p: chuyển sang gọi repo Video10P (giống /chay10p), không thêm dòng -10P vào HANG_DOI.
 function taoVideoDaiZalo_(chat, chu) {
   var yeuCau = String(chu || '').replace(/^\s*\/(videodai|10phut|youtube10p)\s*/i, '').trim();
-  var kq = taoDeVideoDai10Phut_(yeuCau, chat, false);
-  return kq;
+  return lenhChay10PZalo_(chat, yeuCau);
 }
 
 function taoVideoDai10Phut() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var tb = taoDeVideoDai10Phut_('', '', false);
+  var kq10 = goiWorkflowVideo10P_({ nguon: 'tay', boQuaKey: true });
+  var tb = kq10.ok ? '🚀 Đã gửi Video10P (' + kq10.ma_bai + ') sang ' + kq10.repo : '⚠️ Chưa chạy Video10P: ' + kq10.ly_do;
   try { ss.toast(tb, 'Video AI 10 Phút', 8); } catch (e) {}
   Logger.log(tb);
   return tb;
@@ -4824,7 +4826,7 @@ function tuDongDongBoCodeTuGitHub_() {
 function chanNguonBoNao_(hang) {
   var homNay = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyyMMdd');
   var p = PropertiesService.getScriptProperties();
-  var can10p = String(cauHinh_('VIDEO_10P_MOI_NGAY') || 'BAT').toUpperCase() !== 'TAT' && p.getProperty('DA_SINH_10P_NGAY') !== homNay;
+  var can10p = false;   // video 10 phút dựng ở repo Video10P, không còn mở BP0 cho đề -10P
   // Chỉ đếm hàng đợi NÓNG (MOI, DA_GIAI, GITHUB, CO_KICH_BAN, DANG_DUNG) — TUYỆT ĐỐI không tính CHO_DANG hay CHO_DUYET/CHO.
   var dangCho = hang.filter(function (r) { return (r.trang_thai === 'MOI' && !!String(r.de_bai || '').trim()) || r.trang_thai === 'DA_GIAI' || r.trang_thai === 'GITHUB'; }).length;
   var chiTieuDat = Math.max(1, Number(cauHinh_('CHI_TIEU_VIDEO_DAT_NGAY')) || 3);
@@ -5122,7 +5124,7 @@ function lapLego_(kb, r, sn) {
 // (không phụ thuộc bộ đếm) và gửi / ghi lại đủ mọi bộ đếm BP0 (KHOA_DEM_BP0_).
 var MANG_V992_ = ['THUC_TE', 'XAC_SUAT', 'HINH_PHANG', 'HINH_KHONG_GIAN'];
 var KHOA_DEM_BP0_ = ['LOP_KE', 'MON_KE', 'MON_KE_KHAC', 'HH_KE', 'NHOM_KE_THUC_TE', 'NHOM_KE_XAC_SUAT', 'NHOM_KE_HINH_PHANG', 'NHOM_KE_HINH_KHONG_GIAN',
-  'BOI_CANH_XS_KE', 'NHOM_TT_KE', 'DA_SINH_10P_NGAY', 'LOP_10P_KE', 'KD_THEO_NGAY'];
+  'BOI_CANH_XS_KE', 'NHOM_TT_KE', 'LOP_10P_KE', 'KD_THEO_NGAY'];   // DA_SINH_10P_NGAY = trạng thái Video10P, không gửi BP0
 function laKhoaDemBP0_(k) { return KHOA_DEM_BP0_.indexOf(k) >= 0 || /^KHUON_KE_/.test(String(k)); }
 function sangTaoV992Bat_() { return String((typeof cauHinh_ === 'function' && cauHinh_('SANG_TAO_V992')) || 'BAT').toUpperCase() !== 'TAT'; }
 

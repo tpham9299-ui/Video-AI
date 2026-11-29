@@ -87,6 +87,13 @@ for (let bp=1; bp<=5; bp++) {
   ctx.buocBoNao_({},bp,'chay',0);
   assert.deepEqual(picked,['last'],`BP${bp} lấy dòng cuối`);
 }
+// Bài -10P cũ (dòng cuối) không còn vào BP1–BP3 video ngắn: dựng ở repo Video10P
+for (let bp=1; bp<=3; bp++) {
+  calls=[]; picked=[];
+  rows=[row(bp,{id:'ngan-'+bp}),row(bp,{id:'TT261120-101010-10P'})];
+  ctx.buocBoNao_({},bp,'chay',0);
+  assert.deepEqual(picked,['ngan-'+bp],`BP${bp} bỏ qua bài -10P`);
+}
 const oldDate=new Date(Date.now()-4*86400e3);
 const backlog=(i)=>row(4,{id:'backlog-'+i,ngay_tao:oldDate});
 rows=[backlog(0)]; calls=[]; keyRatio=0.39;
@@ -1130,5 +1137,132 @@ const resDonDrive = app.doPost({
 });
 assert.equal(JSON.parse(resDonDrive.text).ok, true);
 assert.deepEqual(donDriveReplies.at(-1), ['chat-don', '🧹 DỌN VIDEO DRIVE THÙNG RÁC: đã đưa 3 tệp vào Thùng rác.']);
+
+// (7) VIDEO 10 PHÚT tách sang repo riêng Video10P (workflow_dispatch) — video ngắn giữ nguyên repo Video-AI
+{
+  const p10 = new Map([['GITHUB_TOKEN', 'tok-main'], ['GITHUB_REPO', 'tpham9299-ui/Video-AI'], ['WEBHOOK_SECRET', 'wh-10p'], ['DUNG_VIDEO_SECRET', 'sec-ngan']]);
+  const cfg10 = new Map(), cache10 = new Map();
+  let fetches = [], runsDang = {in_progress: [], queued: []}, key10 = {tyLe: 1, conSong: 28, tong: 28}, gio10 = 3, ngay10 = '20261129';
+  const zalo10 = [], zaloToi10 = [], nk10 = [];
+  const c10 = vm.createContext({
+    Date, JSON, Logger: {log() {}},
+    PropertiesService: {getScriptProperties: () => ({getProperty: k => (p10.has(k) ? p10.get(k) : null), setProperty: (k, v) => p10.set(k, String(v)),
+      deleteProperty: k => p10.delete(k), getProperties: () => Object.fromEntries(p10)})},
+    CacheService: {getScriptCache: () => ({get: k => cache10.get(k) || null, put: (k, v) => cache10.set(k, v), remove: k => cache10.delete(k)})},
+    ContentService: {createTextOutput: text => ({text, setMimeType() { return this; }}), MimeType: {JSON: 'json'}},
+    Utilities: {formatDate: (d, tz, f) => {
+      if (f === 'HH') return String(gio10).padStart(2, '0');
+      if (f === 'yyyyMMdd') return ngay10;
+      if (f === 'yyMMdd-HHmmss') return ngay10.slice(2) + '-0' + gio10 + '0000';
+      return ngay10;
+    }},
+    UrlFetchApp: {fetch: (url, opt = {}) => {
+      fetches.push({url, opt});
+      const m = /\/actions\/runs\?status=(\w+)/.exec(url);
+      if (m) return {getResponseCode: () => 200, getContentText: () => JSON.stringify({workflow_runs: runsDang[m[1]] || []})};
+      return {getResponseCode: () => 204, getContentText: () => ''};
+    }},
+    cauHinh_: k => cfg10.get(k) || '', nhatKy_: (m, nd) => nk10.push([m, nd]), khoThongKeKhaDung_: () => key10,
+    guiZalo_: (t) => zalo10.push(t), guiZaloToi_: (chat, t) => zaloToi10.push([chat, t]), bam_: s => 'h' + String(s).length + String(s).slice(-12),
+    voiKhoa_: (_, fn) => fn(), khoaScript_: () => ({tryLock: () => true, releaseLock() {}})
+  });
+  for (const f of ['BoNaoDieuPhoi.gs', 'BoPhan2.gs']) vm.runInContext(read(f), c10);
+  const dispatches = () => fetches.filter(x => /\/dispatches$/.test(x.url));
+
+  // (7a) video ngắn: gọi cũ 2 tham số vẫn đi repo Video-AI, nhánh master, token GITHUB_TOKEN
+  assert.equal(c10.guiWorkflowGitHub_({id: 'TT261129-010101', de: '{}'}, 'bo-phan-1.yml').ok, true);
+  assert.equal(dispatches()[0].url, 'https://api.github.com/repos/tpham9299-ui/Video-AI/actions/workflows/bo-phan-1.yml/dispatches');
+  assert.equal(JSON.parse(dispatches()[0].opt.payload).ref, 'master');
+  assert.equal(dispatches()[0].opt.headers.Authorization, 'Bearer tok-main');
+  assert.deepEqual(JSON.parse(dispatches()[0].opt.payload).inputs, {id: 'TT261129-010101', de: '{}'});
+  // tham số thứ 3 tùy chọn {repo, branch, token} -> repo khác, không lùi master
+  fetches = [];
+  assert.equal(c10.guiWorkflowGitHub_({a: '1'}, 'x.yml', {repo: 'chu/khac', branch: 'dev', token: 'tk'}).ok, true);
+  assert.equal(dispatches()[0].url, 'https://api.github.com/repos/chu/khac/actions/workflows/x.yml/dispatches');
+  assert.equal(JSON.parse(dispatches()[0].opt.payload).ref, 'dev');
+
+  // (7b) /chay10p <chủ đề>: đúng URL Video10P, ref main, inputs {ma_bai, chu_de, che_do:'full'}, token GITHUB_TOKEN dự phòng
+  fetches = [];
+  const tl = c10.lenhChay10PZalo_('chat-10p', 'Tối ưu chi phí bể nước');
+  assert.match(tl, /Đã gửi lệnh dựng Video 10 phút \(VD261129-030000-10P\)/);
+  assert.equal(dispatches().length, 1);
+  assert.equal(dispatches()[0].url, 'https://api.github.com/repos/tpham9299-ui/Video10P/actions/workflows/tu-dong-video10p.yml/dispatches');
+  const pl10 = JSON.parse(dispatches()[0].opt.payload);
+  assert.equal(pl10.ref, 'main');
+  assert.deepEqual(pl10.inputs, {ma_bai: 'VD261129-030000-10P', chu_de: 'Tối ưu chi phí bể nước', che_do: 'full'});
+  assert.equal(dispatches()[0].opt.headers.Authorization, 'Bearer tok-main', 'GITHUB_TOKEN_10P trống -> dùng GITHUB_TOKEN');
+  assert.ok(fetches.some(x => x.url === 'https://api.github.com/repos/tpham9299-ui/Video10P/actions/runs?status=in_progress&per_page=5'), 'chốt 1 đọc run in_progress của repo 10P');
+  const tt10 = JSON.parse(p10.get('DA_SINH_10P_NGAY'));
+  assert.equal(tt10.trang_thai, 'DANG_CHAY'); assert.equal(tt10.chat, 'chat-10p'); assert.equal(tt10.ngay, '20261129');
+  assert.ok(!Object.keys(Object.fromEntries(p10)).some(k => /10P/.test(k) && k !== 'DA_SINH_10P_NGAY' && k !== 'WEBHOOK_SECRET'), 'không thêm khóa Script Properties rời cho 10P');
+
+  // (7c) chặn gọi chồng: lượt nội bộ DANG_CHAY (chưa có callback) -> không đọc GitHub, không dispatch
+  fetches = [];
+  assert.match(c10.lenhChay10PZalo_('chat-10p', ''), /đang có lượt 10P chạy dở \(VD261129-030000-10P\)/);
+  assert.equal(fetches.length, 0);
+  // run in_progress thật trên GitHub (lượt nội bộ đã hết hạn) -> chặn, không dispatch
+  p10.set('DA_SINH_10P_NGAY', JSON.stringify({ngay: '20261128', trang_thai: 'DANG_CHAY', luc: Date.now() - 5 * 3600e3, ma_bai: 'VD-CU'}));
+  runsDang.in_progress = [{id: 77, path: '.github/workflows/tu-dong-video10p.yml', html_url: 'https://github.com/tpham9299-ui/Video10P/actions/runs/77'}];
+  fetches = [];
+  const chong = c10.goiWorkflowVideo10P_({chuDe: 'x', boQuaKey: true});
+  assert.equal(chong.ok, false); assert.match(chong.ly_do, /đang có 1 lượt chạy/); assert.match(chong.run_url, /runs\/77/);
+  assert.equal(dispatches().length, 0, 'không kích hoạt chồng khi đang in_progress');
+  runsDang.in_progress = [];
+
+  // (7d) chốt quỹ key: lịch tự động chặn khi < 25%, lệnh tay Zalo bỏ qua; GITHUB_TOKEN_10P được ưu tiên
+  p10.delete('DA_SINH_10P_NGAY'); key10 = {tyLe: 0.2, conSong: 5, tong: 28}; fetches = [];
+  assert.match(c10.goiWorkflowVideo10P_({nguon: 'lich'}).ly_do, /quỹ key Gemini 20% < 25%/);
+  assert.equal(fetches.length, 0);
+  p10.set('GITHUB_TOKEN_10P', 'tok-10p'); p10.set('GITHUB_BRANCH_10P', 'main');
+  assert.equal(c10.goiWorkflowVideo10P_({boQuaKey: true, nguon: 'tay'}).ok, true);
+  assert.equal(dispatches()[0].opt.headers.Authorization, 'Bearer tok-10p');
+
+  // (7e) lịch dieuPhoiVideo10P_: ngoài khung -> không gọi; trong khung & key đủ -> 1 lượt/ngày; ngày đã chạy -> bỏ
+  p10.delete('DA_SINH_10P_NGAY'); key10 = {tyLe: 0.5, conSong: 14, tong: 28}; fetches = []; gio10 = 14;
+  assert.match(c10.dieuPhoiVideo10P_(new Date()), /ngoài khung 1-5/); assert.equal(fetches.length, 0);
+  gio10 = 2;
+  assert.match(c10.dieuPhoiVideo10P_(new Date()), /đã giao VD261129-020000-10P/);
+  assert.deepEqual(JSON.parse(dispatches()[0].opt.payload).inputs, {ma_bai: 'VD261129-020000-10P', chu_de: '', che_do: 'full'});
+  fetches = [];
+  assert.match(c10.dieuPhoiVideo10P_(new Date()), /hôm nay đã giao 10P/); assert.equal(fetches.length, 0);
+  cfg10.set('VIDEO_10P_MOI_NGAY', 'TAT'); ngay10 = '20261130';
+  assert.equal(c10.dieuPhoiVideo10P_(new Date()), 'VIDEO_10P_MOI_NGAY=TAT'); cfg10.delete('VIDEO_10P_MOI_NGAY'); ngay10 = '20261129';
+
+  // (7f) callback_10p qua doPost: sai secret -> từ chối; đúng -> XONG + Zalo link; lặp -> bỏ; thất bại -> LOI rõ ràng
+  const post = o => JSON.parse(c10.doPost({parameter: {}, postData: {contents: JSON.stringify(o)}}).text);
+  p10.set('DA_SINH_10P_NGAY', JSON.stringify({ngay: '20261129', ma_bai: 'VD-OK', trang_thai: 'DANG_CHAY', luc: Date.now(), chat: 'chat-10p'}));
+  assert.deepEqual(post({loai: 'callback_10p', secret: 'sai', ma_bai: 'VD-OK', trang_thai: 'success'}), {ok: false, loi: 'SAI_SECRET'});
+  assert.deepEqual(post({loai: 'callback_10p', token: 'sec-ngan', ma_bai: 'VD-OK', trang_thai: 'success'}), {ok: false, loi: 'SAI_SECRET'}, 'callback_10p chỉ nhận trường secret');
+  assert.equal(JSON.parse(p10.get('DA_SINH_10P_NGAY')).trang_thai, 'DANG_CHAY');
+  zaloToi10.length = 0;
+  const ok10 = post({loai: 'callback_10p', secret: 'wh-10p', ma_bai: 'VD-OK', tieu_de: 'Tối ưu bể nước', trang_thai: 'success',
+    link_video: 'https://youtu.be/abc', run_url: 'https://github.com/tpham9299-ui/Video10P/actions/runs/88'});
+  assert.deepEqual(ok10, {ok: true, trang_thai: 'XONG', ma_bai: 'VD-OK'});
+  const ttOk = JSON.parse(p10.get('DA_SINH_10P_NGAY'));
+  assert.equal(ttOk.trang_thai, 'XONG'); assert.equal(ttOk.link_video, 'https://youtu.be/abc');
+  assert.equal(zaloToi10.length, 1); assert.equal(zaloToi10[0][0], 'chat-10p');
+  assert.match(zaloToi10[0][1], /✅ Video 10 phút đã xong \(VD-OK\).*\n🎬 https:\/\/youtu\.be\/abc\n🔧 .*runs\/88/s);
+  assert.ok(nk10.some(([m, nd]) => m === 'VIDEO_10P_XONG' && /VD-OK/.test(nd)), 'ghi lịch sử vào NHAT_KY');
+  assert.equal(post({loai: 'callback_10p', secret: 'wh-10p', ma_bai: 'VD-OK', trang_thai: 'success', run_url: 'https://github.com/tpham9299-ui/Video10P/actions/runs/88'}).lap, true);
+  assert.equal(zaloToi10.length, 1, 'callback lặp không báo Zalo lần 2');
+  p10.set('DA_SINH_10P_NGAY', JSON.stringify({ngay: '20261129', ma_bai: 'VD-HONG', trang_thai: 'DANG_CHAY', luc: Date.now()}));
+  zalo10.length = 0;
+  const hong10 = post({loai: 'callback_10p', secret: 'wh-10p', ma_bai: 'VD-HONG', trang_thai: 'failure', loi: 'render-song-song: failure', run_url: 'https://github.com/x/runs/99'});
+  assert.deepEqual(hong10, {ok: true, trang_thai: 'LOI', ma_bai: 'VD-HONG'});
+  assert.equal(JSON.parse(p10.get('DA_SINH_10P_NGAY')).trang_thai, 'LOI');
+  assert.match(zalo10[0], /❌ Video 10 phút LỖI \(VD-HONG, failure\): render-song-song: failure\n🔧 https:\/\/github\.com\/x\/runs\/99/);
+  // sau callback lượt nội bộ không còn chặn: gọi lại được
+  fetches = [];
+  assert.equal(c10.goiWorkflowVideo10P_({boQuaKey: true}).ok, true);
+  // fallback DUNG_VIDEO_SECRET khi chưa đặt WEBHOOK_SECRET
+  p10.delete('WEBHOOK_SECRET');
+  assert.equal(post({loai: 'callback_10p', secret: 'sec-ngan', ma_bai: 'VD-FB', trang_thai: 'cancelled'}).trang_thai, 'LOI');
+
+  // (7h) bài -10P cũ trong HANG_DOI không còn vào BP1–BP3 và không chiếm phanh tồn BP0
+  const r10 = {id: 'TT261120-101010-10P', trang_thai: 'CO_KICH_BAN', file_kich_ban: 'kb'};
+  const rNgan = {id: 'TT261120-101011', trang_thai: 'CO_KICH_BAN', file_kich_ban: 'kb'};
+  assert.equal(c10.tonBoNao_([r10, rNgan]), 1);
+  assert.equal(c10.laBai10PBoNao_(r10), true); assert.equal(c10.laBai10PBoNao_(rNgan), false);
+}
 
 console.log('0 hỏng. Đạt điều phối BP5 → BP0, Whitelist + Default-Delete + TTL 24h, dọn Drive bằng rclone (don-video-drive.yml), 3 cửa chuẩn, trần sửa thống nhất (=1), sinh lô BP0, xả kho 72h, báo cáo 3 dòng + lỗi lạ, Script Properties >35/50, watchdog, checkout Python và đăng ký/cú pháp '+gs.length+' tệp .gs.');

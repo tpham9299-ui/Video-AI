@@ -197,8 +197,15 @@ function nhanhGitHub_() {
 }
 
 // Chạy workflow dung-video.yml trên nhánh GITHUB_NHANH với các tham số (inputs). Trả {ok, ma, loi}.
-function guiWorkflowGitHub_(inputs, tepWorkflow) {
+// tuyChon (không bắt buộc) = {repo, branch, token}: gọi sang repo khác qua guiWorkflowRepo_ (BoNaoDieuPhoi.gs);
+// bỏ trống = hành vi cũ 100% (repo GITHUB_REPO, nhánh GITHUB_NHANH, lùi về master khi 404).
+function guiWorkflowGitHub_(inputs, tepWorkflow, tuyChon) {
   tepWorkflow = tepWorkflow || 'dung-video.yml';
+  if (tuyChon && tuyChon.repo && typeof guiWorkflowRepo_ === 'function') {
+    var pT = PropertiesService.getScriptProperties();
+    return guiWorkflowRepo_({ repo: tuyChon.repo, branch: tuyChon.branch || 'main', workflow: tepWorkflow, inputs: inputs,
+      token: tuyChon.token || pT.getProperty('GITHUB_TOKEN') });
+  }
   var p = PropertiesService.getScriptProperties();
   var token = p.getProperty('GITHUB_TOKEN'), repo = p.getProperty('GITHUB_REPO');
   if (!token || !repo) return { ok: false, ma: 0, loi: 'THIEU_GITHUB_TOKEN_HOAC_REPO' };
@@ -271,6 +278,12 @@ function doPost(e) {
   var tra = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
   var d;
   try { d = JSON.parse(e.postData.contents); } catch (x) { return tra({ ok: false, loi: 'JSON_HONG' }); }
+  // Kết quả từ repo riêng Video10P: xác thực WEBHOOK_SECRET riêng, không đụng HANG_DOI video ngắn (BoNaoDieuPhoi.gs)
+  if (d && d.loai === 'callback_10p') {
+    if (typeof nhanCallback10P_ !== 'function') return tra({ ok: false, loi: 'THIEU_BoNaoDieuPhoi.gs' });
+    try { return tra(nhanCallback10P_(d)); }
+    catch (e10) { try { nhatKy_('VIDEO_10P_LOI', 'callback_10p: ' + String(e10.message).slice(0, 200)); } catch (eN) {} return tra({ ok: false, loi: 'LOI_XU_LY' }); }
+  }
   var bi = PropertiesService.getScriptProperties().getProperty('DUNG_VIDEO_SECRET');
   if (!bi || !d || d.token !== bi) return tra({ ok: false, loi: 'SAI_TOKEN' });
 

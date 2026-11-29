@@ -1974,7 +1974,10 @@ function donRacScriptProperties() {
     } else if (k === 'BO_NAO_DON_CU_NGAY') {
       try { var oDc = JSON.parse(val || '{}'); canXoa = !oDc || !oDc.ngay || String(oDc.ngay) < homNayYmd; } catch (e2) { canXoa = true; }
     } else if (k === 'DA_SINH_10P_NGAY') {
-      canXoa = !val || val < han3Ymd;
+      // JSON trạng thái Video10P (BoNaoDieuPhoi.gs): giữ lượt DANG_CHAY, xóa bản ghi cũ hơn 3 ngày
+      if (val.charAt(0) === '{') {
+        try { var o10 = JSON.parse(val) || {}; canXoa = !o10.ngay || (String(o10.ngay) < han3Ymd && o10.trang_thai !== 'DANG_CHAY'); } catch (e10) { canXoa = true; }
+      } else canXoa = !val || val < han3Ymd;
     } else if (k === 'MODEL_CHAN_403') {
       try {
         var o403 = JSON.parse(val || '{}') || {};

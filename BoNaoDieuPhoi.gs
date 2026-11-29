@@ -653,7 +653,7 @@ function tonBoNao_(hang) {
   // Chỉ đếm hàng đợi NÓNG (MOI/CHO_GIAI, DA_GIAI/CHO_KICH_BAN, CO_KICH_BAN/CHO_DUNG, DANG_DUNG).
   // TUYỆT ĐỐI không tính CHO_DANG hay CHO_DUYET/CHO_KIEM_DUYET vào phanh chặn BP0.
   return hang.filter(function(r) {
-    return r.id && ['CHO_GIAI', 'CHO_KICH_BAN', 'CHO_DUNG', 'DANG_DUNG'].indexOf(trangThaiBoNao_(r)) >= 0;
+    return r.id && !laBai10PBoNao_(r) && ['CHO_GIAI', 'CHO_KICH_BAN', 'CHO_DUNG', 'DANG_DUNG'].indexOf(trangThaiBoNao_(r)) >= 0;
   }).length;
 }
 
@@ -918,6 +918,7 @@ function buocBoNao_(sh,bp,lenh,tonDau,kho,ketQua) {
   var soRun = new Set(runs.map(function(run){return run.id;})).size;
   var giu = dang.filter(function(r) { return !runs.some(function(run){return runCuaBai_(run,r.id);}); }).length;
   var ds = hang.slice().reverse().filter(function(r) {
+    if (bp >= 1 && bp <= 3 && laBai10PBoNao_(r)) return false;   // -10P dựng ở repo Video10P, không vào luồng ngắn
     return r.id && !r.tu_sua_cho && bp && (trangThaiBoNao_(r) === BO_NAO_.cho[bp] || (r.trang_thai === 'LOI_TAM' && Number(r.bp_thu_lai) === bp));
   });
   if (ketQua) ketQua.coHang = ds.length > 0 || soRun + giu > 0;
@@ -1117,7 +1118,9 @@ function chayBoNaoDieuPhoi() {
   tuDongDongBoCodeTuGitHub_();
   try { kiemTraHanToken_(); } catch (e) { nhatKy_('GITHUB_TOKEN',e.message); }
   try { if (typeof khoCanhBaoQuyKeyThap_ === 'function') khoCanhBaoQuyKeyThap_(); } catch (eK) { nhatKy_('KEY_THAP_LOI', eK.message); }
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TEN_HANG_DOI);
+  // Video 10 phút: gọi thẳng repo Video10P theo lịch (tối đa 1 lượt/ngày, khung thấp điểm), độc lập với BP0–BP5
+  try { dieuPhoiVideo10P_(new Date()); } catch (e10) { nhatKy_('VIDEO_10P_LOI', 'Lịch 10P: ' + e10.message); }
+  var sh =SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TEN_HANG_DOI);
   var bc = {moi:0,giai_ok:0,loai:0,kich_ban:0,loi:0};
   if (viecTaiChoBoNao_) lamTaiChoBoNao_(sh,bc);
   // Tác vụ nặng (donDaXong_, xuLyLoiDocDe_, xaKhoChoDuyet_, doVaSuaVideoCuTrenDrive_) đã tách sang lịch dọn định kỳ / lệnh tay
@@ -1151,4 +1154,201 @@ function baoTriNhipBoNao_() {
     return canVe;
   });
   if (ve) dongBoBangDoc();
+}
+
+/* ===================== VIDEO 10 PHÚT: GỌI THẲNG REPO RIÊNG Video10P (workflow_dispatch) ===================== */
+// Dây chuyền video ngắn KHÔNG còn dựng bài -10P. Apps Script chỉ điều phối: gửi workflow_dispatch sang repo riêng
+// (mặc định tpham9299-ui/Video10P, nhánh main, tu-dong-video10p.yml) và nhận kết quả qua doPost loai = 'callback_10p'.
+// Trạng thái 10P gom vào MỘT khóa sẵn có DA_SINH_10P_NGAY (JSON), không thêm khóa Script Properties rời.
+var KHOA_TRANG_THAI_10P_ = 'DA_SINH_10P_NGAY';
+var GIO_TOI_DA_LUOT_10P_ = 4;          // quá 4 giờ không có callback -> lượt nội bộ hết hạn (vẫn kiểm run GitHub)
+var GIO_LICH_10P_MAC_DINH_ = '1-5';    // khung thấp điểm giờ VN (01:00–05:59)
+
+function cauHinhRepo10P_() {
+  var p = PropertiesService.getScriptProperties();
+  var doc = function (k, md) { var v = String(p.getProperty(k) || '').trim(); return v || md; };
+  return {
+    repo: doc('GITHUB_REPO_10P', 'tpham9299-ui/Video10P'),
+    branch: doc('GITHUB_BRANCH_10P', 'main'),
+    workflow: doc('GITHUB_WORKFLOW_10P', 'tu-dong-video10p.yml'),
+    token: doc('GITHUB_TOKEN_10P', '') || doc('GITHUB_TOKEN', '')
+  };
+}
+
+// Gửi workflow_dispatch tới một repo bất kỳ. tuyChon = {repo, branch, workflow, inputs, token}. Trả {ok, ma, loi, url}.
+// Không tự đổi nhánh và không ném lỗi (lỗi mạng -> ok:false, khong_chac:true) để không ảnh hưởng nhịp bộ não.
+function guiWorkflowRepo_(tuyChon) {
+  tuyChon = tuyChon || {};
+  var repo = String(tuyChon.repo || ''), token = String(tuyChon.token || '');
+  var wf = String(tuyChon.workflow || ''), nhanh = String(tuyChon.branch || 'main');
+  if (!repo || !token || !wf) return { ok: false, ma: 0, loi: 'THIEU_GITHUB_TOKEN_HOAC_REPO' };
+  var url = 'https://api.github.com/repos/' + repo + '/actions/workflows/' + wf + '/dispatches';
+  var res, ma = 0;
+  try {
+    res = UrlFetchApp.fetch(url, {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ ref: nhanh, inputs: tuyChon.inputs || {} }),
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
+    });
+    ma = res.getResponseCode();
+  } catch (e) { return { ok: false, ma: 0, loi: 'Lỗi mạng: ' + String(e.message).slice(0, 160), khong_chac: true, url: url }; }
+  if (ma >= 200 && ma < 300) return { ok: true, ma: ma, url: url };
+  var noi = String(res.getContentText() || '').replace(/\s+/g, ' ');
+  if (ma === 403 && /not accessible by personal access token|Resource not accessible/i.test(noi))
+    return { ok: false, ma: ma, url: url, loi: 'Token chưa có quyền "Actions: Read and write" trên repo ' + repo + ' (đặt GITHUB_TOKEN_10P nếu GITHUB_TOKEN chỉ có quyền Video-AI)' };
+  if (ma === 404) return { ok: false, ma: ma, url: url, loi: 'Không thấy workflow ' + wf + ' trên nhánh "' + nhanh + '" của ' + repo + ' (hoặc token không thấy repo)' };
+  if (ma === 422) return { ok: false, ma: ma, url: url, loi: 'GitHub từ chối inputs (HTTP 422): ' + noi.slice(0, 160) + ' - kiểm tra ' + wf + ' trên nhánh ' + nhanh + ' đã có input ma_bai/chu_de/che_do' };
+  return { ok: false, ma: ma, url: url, loi: 'HTTP ' + ma + ': ' + noi.slice(0, 160), khong_chac: ma >= 500 };
+}
+
+function docTrangThai10P_() {
+  var v = String(PropertiesService.getScriptProperties().getProperty(KHOA_TRANG_THAI_10P_) || '').trim();
+  if (!v) return {};
+  if (v.charAt(0) !== '{') return /^\d{8}$/.test(v) ? { ngay: v } : {};   // bản cũ chỉ lưu yyyyMMdd
+  try { return JSON.parse(v) || {}; } catch (e) { return {}; }
+}
+
+function ghiTrangThai10P_(o) {
+  var gon = {};
+  ['ngay', 'ma_bai', 'chu_de', 'luc', 'trang_thai', 'nguon', 'chat', 'run_url', 'link_video', 'tieu_de', 'loi', 'ket_thuc'].forEach(function (k) {
+    if (o[k] !== undefined && o[k] !== null && o[k] !== '') gon[k] = typeof o[k] === 'string' ? o[k].slice(0, 300) : o[k];
+  });
+  PropertiesService.getScriptProperties().setProperty(KHOA_TRANG_THAI_10P_, JSON.stringify(gon));
+  return gon;
+}
+
+function luot10PConHieuLuc_(tt, luc) {
+  return !!tt && tt.trang_thai === 'DANG_CHAY' && Number(tt.luc) > 0 &&
+    (luc || Date.now()) - Number(tt.luc) < GIO_TOI_DA_LUOT_10P_ * 3600000;
+}
+
+// Đọc run đang chạy / đang xếp hàng trên repo 10P. Trả {so, url}; ném lỗi khi không đọc được (khi đó KHÔNG gọi chồng).
+function runDang10P_(cfg) {
+  var dem = 0, url = '';
+  ['in_progress', 'queued'].forEach(function (st) {
+    var res = UrlFetchApp.fetch('https://api.github.com/repos/' + cfg.repo + '/actions/runs?status=' + st + '&per_page=5', {
+      headers: { Authorization: 'Bearer ' + cfg.token, Accept: 'application/vnd.github+json' }, muteHttpExceptions: true
+    });
+    if (res.getResponseCode() !== 200) throw new Error('GitHub ' + cfg.repo + ' runs HTTP ' + res.getResponseCode());
+    var ds = (JSON.parse(res.getContentText() || '{}').workflow_runs || []).filter(function (r) {
+      return !r.path || String(r.path).indexOf(cfg.workflow) >= 0;
+    });
+    dem += ds.length;
+    if (ds.length && !url) url = ds[0].html_url || '';
+  });
+  return { so: dem, url: url };
+}
+
+function taoMaBai10P_(luc) {
+  return 'VD' + Utilities.formatDate(luc || new Date(), MUI_GIO_BO_NAO_, 'yyMMdd-HHmmss') + '-10P';
+}
+
+// Gọi Video10P sau khi kiểm đủ 3 chốt: (1) không có lượt 10P chạy dở, (2) quỹ key >= 25% (bỏ qua khi lệnh tay),
+// (3) gửi workflow_dispatch {ma_bai, chu_de, che_do:'full'} tới nhánh main.
+// tuyChon = {chuDe, nguon: 'lich'|'zalo'|'tay', chat, boQuaKey, maBai, cheDo}. Trả {ok, ma_bai, ly_do, run_url}.
+function goiWorkflowVideo10P_(tuyChon) {
+  tuyChon = tuyChon || {};
+  var luc = new Date();
+  var cfg = cauHinhRepo10P_();
+  if (!cfg.token) return { ok: false, ly_do: 'thiếu GITHUB_TOKEN_10P / GITHUB_TOKEN trong Script Properties' };
+  var tt = docTrangThai10P_();
+  // Chốt 1a: trạng thái nội bộ (dispatch vừa gửi nhưng run chưa kịp hiện trên GitHub)
+  if (luot10PConHieuLuc_(tt, luc.getTime()))
+    return { ok: false, ly_do: 'đang có lượt 10P chạy dở (' + (tt.ma_bai || '?') + ')', ma_bai: tt.ma_bai, run_url: tt.run_url || '' };
+  // Chốt 2: quỹ key dùng chung (Zalo /chay10p bỏ qua; CAU_HINH VIDEO10P_KIEM_KEY=TAT khi Video10P dùng kho key riêng)
+  if (!tuyChon.boQuaKey && String(cauHinh_('VIDEO10P_KIEM_KEY') || 'BAT').toUpperCase() !== 'TAT') {
+    var key = docQuyKeyBoNao_();
+    if (!key) return { ok: false, ly_do: 'chưa đọc được quỹ key Gemini' };
+    if (Number(key.tyLe) < NGUONG_KEY_TOI_THIEU_SAN_XUAT)
+      return { ok: false, ly_do: 'quỹ key Gemini ' + Math.round(Number(key.tyLe) * 100) + '% < ' + (NGUONG_KEY_TOI_THIEU_SAN_XUAT * 100) + '%' };
+  }
+  // Chốt 1b: run in_progress / queued thật trên repo 10P
+  var dangChay;
+  try { dangChay = runDang10P_(cfg); }
+  catch (e) { return { ok: false, ly_do: 'chưa kiểm được run ' + cfg.repo + ': ' + String(e.message).slice(0, 120) }; }
+  if (dangChay.so > 0) return { ok: false, ly_do: 'repo ' + cfg.repo + ' đang có ' + dangChay.so + ' lượt chạy', run_url: dangChay.url };
+  // Chốt 3: gửi workflow_dispatch
+  var maBai = String(tuyChon.maBai || '') || taoMaBai10P_(luc);
+  var chuDe = String(tuyChon.chuDe || '').trim().slice(0, 200);
+  var cheDo = String(tuyChon.cheDo || 'full');
+  var kq = guiWorkflowRepo_({ repo: cfg.repo, branch: cfg.branch, workflow: cfg.workflow, token: cfg.token,
+    inputs: { ma_bai: maBai, chu_de: chuDe, che_do: cheDo } });
+  if (!kq.ok) {
+    nhatKy_('VIDEO_10P_LOI', 'Gửi ' + cfg.repo + '/' + cfg.workflow + ' thất bại: ' + kq.loi);
+    return { ok: false, ly_do: kq.loi, ma: kq.ma };
+  }
+  ghiTrangThai10P_({ ngay: Utilities.formatDate(luc, MUI_GIO_BO_NAO_, 'yyyyMMdd'), ma_bai: maBai, chu_de: chuDe,
+    luc: luc.getTime(), trang_thai: 'DANG_CHAY', nguon: tuyChon.nguon || 'tay', chat: tuyChon.chat || '' });
+  nhatKy_('VIDEO_10P', maBai + ': đã giao ' + cfg.repo + ' (' + cfg.branch + '/' + cfg.workflow + ', che_do=' + cheDo + ')' +
+    (chuDe ? ' chủ đề: ' + chuDe.slice(0, 80) : ' AI tự chọn chủ đề'));
+  return { ok: true, ma_bai: maBai, chu_de: chuDe, repo: cfg.repo };
+}
+
+// Lịch chủ động: tối đa 1 video 10P/ngày VN trong khung thấp điểm (CAU_HINH GIO_VIDEO_10P, mặc định 1-5).
+// Tắt bằng CAU_HINH VIDEO_10P_MOI_NGAY = TAT. Gọi chưa thành công -> nghỉ 30 phút rồi thử lại trong khung.
+function dieuPhoiVideo10P_(luc) {
+  luc = luc || new Date();
+  if (String(cauHinh_('VIDEO_10P_MOI_NGAY') || 'BAT').toUpperCase() === 'TAT') return 'VIDEO_10P_MOI_NGAY=TAT';
+  var ngay = Utilities.formatDate(luc, MUI_GIO_BO_NAO_, 'yyyyMMdd');
+  var tt = docTrangThai10P_();
+  if (tt.ngay === ngay) return 'hôm nay đã giao 10P (' + (tt.ma_bai || ngay) + ')';
+  var gio = Number(Utilities.formatDate(luc, MUI_GIO_BO_NAO_, 'HH'));
+  var m = /^\s*(\d{1,2})\s*-\s*(\d{1,2})\s*$/.exec(String(cauHinh_('GIO_VIDEO_10P') || GIO_LICH_10P_MAC_DINH_));
+  var tu = m ? Number(m[1]) : 1, den = m ? Number(m[2]) : 5;
+  var trongKhung = tu <= den ? (gio >= tu && gio <= den) : (gio >= tu || gio <= den);
+  if (!trongKhung) return 'ngoài khung ' + tu + '-' + den + ' giờ VN';
+  var cache = CacheService.getScriptCache();
+  if (cache.get('VIDEO10P_NGHI')) return 'đang nghỉ sau lần gọi chưa thành công';
+  var kq = goiWorkflowVideo10P_({ nguon: 'lich' });
+  if (!kq.ok) { cache.put('VIDEO10P_NGHI', '1', 1800); return 'chưa giao: ' + kq.ly_do; }
+  guiZalo_('🎓 Đã giao Video10P tự động (' + kq.ma_bai + '): AI tự chọn chủ đề. Kết quả sẽ báo khi workflow xong.', 'vua', 'VIDEO10P_GIAO_' + ngay);
+  return 'đã giao ' + kq.ma_bai;
+}
+
+// Lệnh Zalo /chay10p [chủ đề]: gọi ngay, bỏ qua kiểm quỹ key (vẫn chặn gọi chồng).
+function lenhChay10PZalo_(chat, chuDe) {
+  var kq = goiWorkflowVideo10P_({ chuDe: chuDe, nguon: 'zalo', chat: chat, boQuaKey: true });
+  if (!kq.ok) return '⚠️ Chưa chạy Video10P: ' + kq.ly_do + (kq.run_url ? '\n' + kq.run_url : '');
+  return '🚀 Đã gửi lệnh dựng Video 10 phút (' + kq.ma_bai + ') sang ' + kq.repo + '.\n📌 Chủ đề: ' +
+    (kq.chu_de || 'AI tự chọn từ hàng đợi Video10P') + '\n⏳ Mình sẽ nhắn link khi workflow hoàn tất (hoặc báo lỗi).';
+}
+
+// Kết quả từ Video10P (job "Bao ket qua ve Google Apps Script"): {loai:'callback_10p', secret, ma_bai, chu_de, tieu_de,
+// slug, che_do, trang_thai: success|failure|cancelled, run_url, link_video, loi}. Xác thực WEBHOOK_SECRET (dự phòng DUNG_VIDEO_SECRET).
+function nhanCallback10P_(d) {
+  var p = PropertiesService.getScriptProperties();
+  var bi = String(p.getProperty('WEBHOOK_SECRET') || p.getProperty('DUNG_VIDEO_SECRET') || '');
+  if (!bi || !d || String(d.secret || '') !== bi) return { ok: false, loi: 'SAI_SECRET' };
+  var maBai = String(d.ma_bai || '').slice(0, 80);
+  var thanhCong = String(d.trang_thai || '').toLowerCase() === 'success';
+  var cache = CacheService.getScriptCache();
+  var khoaLap = 'CB10P_' + bam_(maBai + '|' + d.trang_thai + '|' + (d.run_url || ''));
+  if (cache.get(khoaLap)) return { ok: true, lap: true };
+  cache.put(khoaLap, '1', 21600);
+  var tt = docTrangThai10P_();
+  var cungLuot = !tt.ma_bai || tt.ma_bai === maBai;
+  if (cungLuot) {
+    ghiTrangThai10P_(Object.assign({}, tt, {
+      ma_bai: maBai || tt.ma_bai, ngay: tt.ngay || Utilities.formatDate(new Date(), MUI_GIO_BO_NAO_, 'yyyyMMdd'),
+      trang_thai: thanhCong ? 'XONG' : 'LOI', run_url: String(d.run_url || ''), link_video: String(d.link_video || ''),
+      tieu_de: String(d.tieu_de || ''), loi: thanhCong ? '' : String(d.loi || d.trang_thai || ''), ket_thuc: Date.now()
+    }));
+  }
+  var ten = String(d.tieu_de || d.chu_de || d.slug || maBai);
+  nhatKy_(thanhCong ? 'VIDEO_10P_XONG' : 'VIDEO_10P_LOI', maBai + ' [' + (d.trang_thai || '?') + '] ' + ten.slice(0, 100) +
+    (d.link_video ? ' | ' + d.link_video : '') + (d.run_url ? ' | ' + d.run_url : '') + (thanhCong ? '' : ' | ' + String(d.loi || '').slice(0, 200)));
+  var tin = thanhCong
+    ? '✅ Video 10 phút đã xong (' + maBai + '): ' + ten.slice(0, 120) + (d.link_video ? '\n🎬 ' + d.link_video : '') + (d.run_url ? '\n🔧 ' + d.run_url : '')
+    : '❌ Video 10 phút LỖI (' + maBai + ', ' + (d.trang_thai || 'không rõ') + '): ' + String(d.loi || 'workflow không hoàn tất').slice(0, 300) +
+      (d.run_url ? '\n🔧 ' + d.run_url : '') + '\nGửi /chay10p để chạy lại.';
+  if (cungLuot && tt.chat && typeof guiZaloToi_ === 'function') guiZaloToi_(tt.chat, tin);
+  else guiZalo_(tin, 'cao', 'VIDEO10P_KQ_' + maBai + '_' + (thanhCong ? 'ok' : 'loi'));
+  return { ok: true, trang_thai: thanhCong ? 'XONG' : 'LOI', ma_bai: maBai };
+}
+
+// Bài -10P cũ còn trong HANG_DOI không còn đi qua BP1–BP3 (dựng ở repo Video10P).
+function laBai10PBoNao_(r) {
+  if (!r) return false;
+  if (typeof laVideoDai_ === 'function') return laVideoDai_(r);
+  return /-10P$/i.test(String(r.id || ''));
 }

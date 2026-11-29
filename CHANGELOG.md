@@ -650,3 +650,7 @@
 - KaTeX: `chuan_hoa_ma_tho` (Python) ↔ `chuanHoaMaTho` (`chuanTex`). Ô ghim đúng biến, thẻ Tính toán "thay số = kết quả", bỏ câu lộ đáp án trước Tính toán (`chuan_hoa_su_pham_kb`). Phân số > 10.000 kèm `≈ x%`, TTS "xấp xỉ x phần trăm" (`rut_gon_so_khong_lo`), "Py-ta-go" thống nhất, "phần trăm năm" không thành "phần 105".
 - Số bước bỏ bước bị Intro che (`soBuocAnTrongIntro`). Intro ↔ thân bài nối tiếp (`conIntro`/`raThanBai`, Sequence `khungHetIntro`) chống `DE_CHU` khung giao (-10P frame 92); khử lặp tiêu đề Intro. Gỡ nút đỏ CTA Outro mọi nhánh.
 - `HP_DUNG_LOI 'R'`: `ban_kinh_ky_hieu` quy đổi R/2R/R_O theo đường tròn đã dựng; `.gs` `chuanBanKinhHp_` đổi `R` -> `OA`. Test: `test_v102_3.py`, `test_v102_3.mjs` (trong `npm run kiem-tra`), mẫu `mau/v102_3/`.
+
+## v102.4 Tách Video 10 phút sang repo Video10P (29/11)
+- Ngắt nhánh `-10P` khỏi Video-AI: `tuDongSinhVideoDaiMoiNgay_` thành no-op, `sinhDeNeuCan_`/`chanNguonBoNao_` bỏ nhánh 10P, `buocBoNao_` BP1–BP3 và `tonBoNao_` bỏ qua bài -10P cũ; `DA_SINH_10P_NGAY` rời `KHOA_DEM_BP0_`.
+- Apps Script gọi `tpham9299-ui/Video10P` (`goiWorkflowVideo10P_`, lịch `dieuPhoiVideo10P_`, Zalo `/chay10p`), nhận `callback_10p` trong `doPost`. Test mục (7) `scripts/test_bo_nao_dieu_phoi.cjs`.
