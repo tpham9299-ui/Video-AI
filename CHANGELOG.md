@@ -656,3 +656,11 @@
 - Apps Script gọi `tpham9299-ui/Video10P` (`goiWorkflowVideo10P_`, lịch `dieuPhoiVideo10P_`, Zalo `/chay10p`), nhận `callback_10p` trong `doPost`. Test mục (7) `scripts/test_bo_nao_dieu_phoi.cjs`.
 
 - v102.5: ô hẹp (dòng tóm tắt Outro, ô ghim T4) gọn phân số khổng lồ thành "P ≈ 2,71%" (`kiem_tra.gon_xap_xi_cho_hep` ↔ `chu.ts gonXapXiChoHep`); ô Đáp án lớn giữ đủ phân số. Test bổ sung trong `test_v102_3.py/.mjs`.
+- v102.6 (30/11, sửa 7 lỗi thật VD261130-081208-0 / HH261130-010024-0 / TT261130-002750-0 + log HH261130-023843-0 / VD261130-005712-0):
+  (1) `manim_hinh.py` chỉ vẽ HÌNH trong T2 (đáy 1044 px, `CHI_HINH`, bỏ ô/dòng công thức trùng thẻ T3) và mờ hết + dừng ở `outro.batDau`; `HinhPhangChuan` đáy T2 996 px; tóm tắt Outro không cắt `[:28]`; "videoôn" (từ Latin vào KaTeX) sửa ở `laTuViet`; Collision Gate gắn `data-va-cham` badge/tiêu đề/dòng T3 + nhãn đỉnh, luật `T3_HAI_LOP` / `OUTRO_DE_T3`.
+  (2) `soBuocAnTrongIntro` (bước lóe < 1 s sau Intro, bước móc câu trước "Đề bài" -> "MỞ ĐẦU"); `cat_tron_y` (Hook/chủ đề/CTA không cắt giữa câu), `DAI_CHIEN_THUAT = 36`, không treo nửa từ ghép; thẻ ĐÁP ÁN gắn bước Đáp án (`chi_so_buoc_dap_an` ↔ `chiSoBuocDapAn`), thẻ đầu bước hẹn muộn kéo về đầu bước (`keoTheDauVeDauBuoc`), Outro tự sinh giữ trạng thái "Đáp án!" (`mocOutroTuSinh`).
+  (3) Một định dạng đáp số `lam_tron_so_hien` / `lam_tron_dap_so_kb` (416,67 m², màn hình + Outro + TTS), khử trùng thẻ đáp số `khu_trung_the_dap_so` ↔ `trungGiaTriDapSo`; ghim đề Thực tế `ghim_de_thuc_te`; thẻ thay số cực trị `thay_so_cuc_tri`; mảnh `kho_manh_svg.vuon_chu_nhat_bo_song` (`la_de_vuon_rao` ↔ `laDeVuonRao_`), cấm khối hộp 3D cho bài rào vườn; `theNhieuHopHoacMau_` thay `the_de_2` 1..9.
+  (4) Luật prompt `LUAT_RAO_VUON_` / `LUAT_DU_GIA_THIET_` / `LUAT_KHONG_LAP_` (`luatChongSaiV1026_`, BoPhan1.gs) cho BP1 + BP2, không thêm cửa cứng.
+  (5) TTS `tu_dien_doc_toan.doc_don_vi_sau_so` / `lam_tron_so_tts` / `danh_van_ten` ("100m" -> "100 mét", "EF" -> "e, ép").
+  (6) `he_so_quy_doi` trong `giai_hinh_khong_gian.py` (KG_SAI_SO_DO quy đổi cạnh thật/a); `kiem.doc_gia_tri` đọc căn lồng trong phân số.
+  (7) Test `test_v102_6.mjs` + `test_v102_6.py` (vào `npm run kiem-tra`), mẫu `mau/v102_6/` (`scripts/tao_mau_v102_6.py`).

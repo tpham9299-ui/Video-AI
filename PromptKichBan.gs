@@ -438,6 +438,7 @@ var GIAY_4TANG_ = '45-55';
 var TIENG_4TANG_ = '170-220';
 function quyTrinhGon4Tang_(tt, r) {
   return 'NHỊP VIDEO GỌN (BẮT BUỘC, video khung 4 tầng): 7-10 cảnh, TỔNG ' + GIAY_4TANG_ + ' GIÂY, toàn bài ' + TIENG_4TANG_ + ' TIẾNG (âm tiết) lời thoại, mỗi cảnh 1 ý, 10-26 tiếng. ' +
+    (typeof luatChongSaiV1026_ === 'function' ? luatChongSaiV1026_(r) : '') +   // v102.6 (BoPhan1.gs)
     'Nếu nhắc kênh trong CTA, chỉ dùng ' + TEN_THUONG_HIEU_ + '. Với bài thực tế tối ưu, gọi ẩn ngay trên vật thể, lập hàm, tìm cực trị rồi chốt đáp án. Không quay lại định nghĩa ẩn sau khi lập hàm. ' +
     'Giữ nhịp 45–55 giây: mỗi bước chỉ 1–2 câu ngắn gắn trực tiếp với thao tác tính. Cấm chen đoạn giảng lý thuyết trừu tượng dài 20–30 giây kiểu "Các bạn áp dụng dạng này khi...". ' +
     'Trong cùng một bước, cấm tạo hai thẻ công thức trình bày cùng một phép tính, kể cả khi đổi cách viết. ' +

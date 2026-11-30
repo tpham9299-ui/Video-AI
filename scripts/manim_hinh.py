@@ -58,8 +58,14 @@ Y_TIEU_DE = 7.25
 Y_BUOC = 6.35
 # vùng của Manim = vùng nội dung của video Remotion (dưới tiêu đề bước, trên phụ đề)
 # Mở rộng tối đa vùng hình học ở chính giữa màn hình (không hiện thẻ ĐỀ BÀI chữ dài)
-HINH_TREN, HINH_DUOI, HINH_RONG = 4.45, -2.04, 8.85
+# v102.6: lớp Manim ghép đè lên vỏ KhungHinhHoc 4 tầng -> hình CHỈ được nằm trong Tầng 2 (px y 412..1054). Đáy cũ -2,04
+# (y ≈ 1205 px) lấn vào thẻ T3: nhãn đỉnh đáy (vd "C") đè badge "BƯỚC 01..04 / KẾT LUẬN". Đáy mới -0,70 (y ≈ 1044 px).
+HINH_TREN, HINH_DUOI, HINH_RONG = 4.45, -0.70, 8.85
 CT_TREN, CT_DUOI, CT_RONG = -2.13, -4.20, 8.4
+# v102.6: Tầng 3 (thẻ bước giải) do DUY NHẤT KhungHinhHoc (Remotion) dựng -> Manim KHÔNG vẽ ô / dòng công thức nữa
+# (trước đây ô nền NEN_THE + dòng công thức Manim chồng lên thẻ T3 từ Bước 2 tới Thử lại, và dòng cuối còn treo đè Outro).
+# Đặt MANIM_THE_CONG_THUC=BAT chỉ để dựng thử lớp cũ khi so sánh.
+CHI_HINH = os.environ.get("MANIM_THE_CONG_THUC", "").upper() != "BAT"
 CO_CT = 46
 
 # ---------- NHẬN DIỆN ĐẠI LƯỢNG trong chữ / công thức ----------
@@ -1884,7 +1890,7 @@ class VideoHinh(Scene):
                             self.choi(*cau_loe, run_time=min(0.75, max(0.35, D - self.da - 0.2)))
 
             y_ct = CT_TREN
-            mob = [self.tao_dong(s_) for s_ in dong]
+            mob = [] if CHI_HINH else [self.tao_dong(s_) for s_ in dong]
             if mob:
                 g = VGroup(*mob).arrange(DOWN, buff=0.28)
                 cao = max(0.4, y_ct - CT_DUOI - 0.45)   # luôn dương (cao âm sẽ lật ngược công thức)
@@ -1904,25 +1910,26 @@ class VideoHinh(Scene):
                 cu.add(nen_ct, vien_sang)
             t_con = D - self.da - (1.4 if dap_an else 0.4)
             nc = len(cau)
-            for j, m in enumerate(mob):
+            so_dong = len(dong) if CHI_HINH else len(mob)
+            for j, m in enumerate(mob if not CHI_HINH else [None] * so_dong):
                 # mốc hiện dòng j: đầu câu tương ứng (giọng đọc), không sớm hơn lúc vẽ xong
                 c_text_j = ""
                 if nc:
                     jc = min(nc - 1, int(j * nc / len(mob)))
                     moc = float(cau[jc].get("bat", 0)) + (0.12 if j else 0)
                     moc_loi = cp.get("mocCongThuc") or []
-                    if len(moc_loi) == len(mob):
+                    if len(moc_loi) == so_dong:
                         moc = moc_loi[j]
                         jc = next((k for k, c in enumerate(cau) if c["bat"] <= moc < c["ket"]), jc)
                     c_text_j = str(cau[jc].get("text") or cau[jc].get("chu") or cau[jc].get("cau") or "")
                 else:
-                    moc = self.da + j * max(0.8, t_con / max(1, len(mob)))
+                    moc = self.da + j * max(0.8, t_con / max(1, so_dong))
                 self.xa_ve(moc)
                 if moc < self.da - 0.6:
                     self.canh_bao.add("Cảnh %d: dòng công thức %d hiện trễ hơn lời đọc %.1f s" % (i + 1, j + 1, self.da - moc))
                 self.doi_toi(min(max(moc, self.da), D - 1.0))
                 self.nhat_ky.append({"canh": i + 1, "doi_tuong": "dong %d" % (j + 1), "muc_tieu": round(moc, 3), "thuc": round(self._bay_gio(), 3),
-                                     "lech": round(self._bay_gio() - moc, 3), "nguon": "moc_loi" if len(cp.get("mocCongThuc") or []) == len(mob) else ("cau" if nc else "deu")})
+                                     "lech": round(self._bay_gio() - moc, 3), "nguon": "moc_loi" if len(cp.get("mocCongThuc") or []) == so_dong else ("cau" if nc else "deu")})
                 con = D - self.da - 0.3
                 rt = max(0.4, min(1.25, con * 0.5))
                 dong_nt = mo.nhac_toi(dong[j] + (" ; " + c_text_j if c_text_j else ""))
@@ -1951,6 +1958,11 @@ class VideoHinh(Scene):
                         loe.append(self.cham[dx].animate.set_color(VANG).set_opacity(1.0))
                 loe += self.so_do_tren_hinh(dong[j])
                 self.ghi_su_kien("dong")
+                if CHI_HINH:
+                    # chỉ làm nổi trên HÌNH (tia sáng cạnh / góc / số đo), chữ công thức do thẻ T3 của KhungHinhHoc hiện
+                    if loe:
+                        self.choi(*loe, run_time=rt)
+                    continue
                 if bien_doi and j > 0:
                     # dòng mới biến hình ra từ bản sao dòng trước (giữ rõ các dòng công thức 100%)
                     self.choi(TransformMatchingShapes(mob[j - 1].copy(), m), *loe, run_time=rt)
@@ -1959,7 +1971,7 @@ class VideoHinh(Scene):
                 cu.add(m)
             self.xa_ve(D)   # nét còn lại (mốc sau dòng công thức cuối)
             # 5) đáp án: khung vàng quanh dòng kết luận
-            if dap_an and mob:
+            if dap_an and mob and not CHI_HINH:
                 khung = SurroundingRectangle(mob[-1], color=VANG, buff=0.14, stroke_width=4, corner_radius=0.1)
                 self.doi_toi(max(self.da, min(D - 1.4, D * 0.6)))
                 self.ghi_su_kien("khung")
@@ -1969,7 +1981,18 @@ class VideoHinh(Scene):
             self.doi_toi(D)
             tong += D
         # tongFrame đã gồm phần intro thương hiệu (lớp Manim được ffmpeg lùi đúng intro.lech khung) -> trừ ra
-        du = (mo.props.get("tongFrame", 0) - int((mo.props.get("intro") or {}).get("lech") or 0)) / fps - self.renderer.time
+        # v102.6: lớp Manim DỪNG ở mốc Outro (outro.batDau): mờ hết hình + chữ còn lại rồi kết thúc file (ffmpeg overlay
+        # eof_action=pass) -> Outro tóm tắt không bao giờ bị hình / dòng công thức cuối ("Bán kính ⊥ Tiếp tuyến") đè lên.
+        lech = int((mo.props.get("intro") or {}).get("lech") or 0)
+        outro = mo.props.get("outro") or {}
+        ket = (int(outro["batDau"]) - lech) / fps if outro.get("batDau") else (mo.props.get("tongFrame", 0) - lech) / fps
+        con_lai = [x for x in self.mobjects]
+        if outro.get("batDau") and con_lai:
+            du_ra = ket - 0.35 - self.renderer.time
+            if du_ra > 0.5 / fps:
+                self.wait(du_ra)
+            self.choi(*[FadeOut(x) for x in con_lai], run_time=0.3)
+        du = ket - self.renderer.time
         if du > 0.5 / fps:
             self.wait(du)
 

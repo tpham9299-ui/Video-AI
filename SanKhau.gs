@@ -247,6 +247,13 @@ function huongDanTuSinh_(kb, r) {
     'Chỉ trả JSON {"ma": "<mã Python>", "mo_ta": "1 câu"}.';
 }
 
+// v102.6 (bản đôi du_phong_t2.la_de_vuon_rao): bài rào vườn / chia đất / sát bờ sông -> sơ đồ vườn chữ nhật 2D, không khối hộp 3D
+function laDeVuonRao_(van) {
+  var s = String(van || '').toLowerCase();
+  return /mảnh vườn|khu vườn|vườn rau|vườn hoa|mảnh đất|thửa ruộng|khu đất|hàng rào|rào lưới|lưới rào|(?:^|[^a-zà-ỹ])rào(?![a-zà-ỹ])|làm rào|bờ sông|sát tường|dựa tường|vách ngăn|chuồng|sân chơi|bãi cỏ/.test(s) &&
+    !/hình hộp|thùng|bể nước|bể cá|lập phương|lăng trụ|cắt (?:bỏ )?(?:4|bốn) góc|gập/.test(s);
+}
+
 // Khung mẫu tu_sinh_svg tối giản (< 15 dòng) dùng helper trong scripts/kho_manh_svg.py — bơm vào lần sửa AI duy nhất khi gặp KHUNG4TANG_3D_RONG / t2_trong.
 function mauTuSinhToiGian_(kb, r) {
   kb = kb || {}; r = r || {};
@@ -259,7 +266,7 @@ function mauTuSinhToiGian_(kb, r) {
   } else {
     manh = /bể|nước|chất lỏng|vòi/.test(van) ? 'be_nuoc_muc_chat_long' : /xe|ô tô|vận tốc|chuyển động/.test(van) ? 'xe_di_chuyen' :
       /lãi suất|lãi kép|tiết kiệm/.test(van) ? 'tui_tien_lai_suat' : /đồng hồ|phút|giờ/.test(van) ? 'dong_ho_thoi_gian' :
-      /hộp|bìa|thùng|khối|vườn|lối đi|rào/.test(van) ? 'hop_chu_nhat_3d' : 'bieu_do_loi_nhuan';
+      laDeVuonRao_(van) ? 'vuon_chu_nhat_bo_song' : /hộp|bìa|thùng|khối/.test(van) ? 'hop_chu_nhat_3d' : 'bieu_do_loi_nhuan';   // v102.6: vườn / rào -> sơ đồ 2D, cấm khối hộp 3D
   }
   return [
     'import kho_manh_svg as km',

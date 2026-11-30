@@ -33,7 +33,8 @@ const KHOANG_HO = 20; // v102: khoảng hở tối thiểu (px) giữa đáy sâ
 export const texDapAn = (s0: string, laHinhHoc = false) => {
   const sach = String(s0 || '').replace(/\s+([,.;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
   if (laHinhHoc) return chuanTexHinhHoc(sach);
-  const s = sach.replace(/(\d),(\d)/g, '$1{,}$2');
+  // v102.6: đơn vị sau số đứng thẳng có khoảng cách ("416,67 m²"), không thành "416,67m²" chữ nghiêng toán
+  const s = sach.replace(/(\d),(\d)/g, '$1{,}$2').replace(/(\d)\s*(km|cm|mm|dm|m)(²|³|\^\{?[23]\}?)?(?![A-Za-zÀ-ỹ])/g, (_m, so: string, dv: string, mu?: string) => `${so}\\,\\text{${dv}}${mu ? (mu.startsWith('^') ? mu : mu === '²' ? '^2' : '^3') : ''}`);
   return (/^\s*-?\d+(?:[.,]\d+)?\s*\/\s*-?\d+(?:[.,]\d+)?\s*$/.test(s) ? `\\frac{${s.split('/')[0].trim()}}{${s.split('/')[1].trim()}}` : s);
 };
 
@@ -69,7 +70,7 @@ const cauGoiTheoDang = (van: string, khongGian: boolean, loai?: string, hinhPhan
   return 'Lưu lại ôn nhanh • Bình luận dạng bài bạn muốn giải tiếp!';
 };
 
-export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: string; nhanKetQua?: string; tomTat: DongTomTat[]; canh: Canh3DV | null; sanKhau?: SanKhau2DVao | null; khongGian?: KhongGianVao | null; tCuoi: number; thuongHieu?: string; cta?: string; tuSinh?: TuSinhVao | null; theme?: TenTheme}> = ({mon, giuHinh, dapAn, nhanKetQua, tomTat, canh: canhVao, sanKhau, khongGian, tCuoi, thuongHieu, tuSinh, theme}) => {
+export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: string; nhanKetQua?: string; tomTat: DongTomTat[]; canh: Canh3DV | null; sanKhau?: SanKhau2DVao | null; khongGian?: KhongGianVao | null; tCuoi: number; thuongHieu?: string; cta?: string; tuSinh?: TuSinhVao | null; theme?: TenTheme; tTuSinh?: number}> = ({mon, giuHinh, dapAn, nhanKetQua, tomTat, canh: canhVao, sanKhau, khongGian, tCuoi, thuongHieu, tuSinh, theme, tTuSinh}) => {
   if (/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(dapAn)) throw new Error('DAP_AN_NGAY: kiểm tra phân số gốc');
   const laHinhHoc = !!khongGian || /HINH_|hình học/i.test(mon || '');
   const laKhongGian = !!khongGian || /HINH_KHONG_GIAN/i.test(mon || '');
@@ -132,7 +133,8 @@ export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: stri
           và chừa >= KHOANG_HO px trên nhãn "LƯU LẠI ÔN NHANH" -> không bao giờ ghép chồng hai sân khấu hay đè nhãn. */}
       {chon ? (
         <div data-vung="outro_san" data-outro-san-khau={chon} style={{position: 'absolute', left: 0, top: V.san.y, width: RONG_ND_V93, height: caoSan, overflow: 'hidden', opacity: giuHinh ? 1 : vao(0.3, 0.6)}}>
-          {chon === 'tu_sinh' && tuSinh ? <SanKhauTuSinh ts={tuSinh} t={tCuoi + 30 + t} fps={fps} rong={RONG_ND_V93} cao={caoSan} /> : null}
+          {/* v102.6: Outro giữ trạng thái của bước ĐÁP ÁN (người que "Đáp án!"), không kẹt ở lớp cuối "Thử lại" */}
+          {chon === 'tu_sinh' && tuSinh ? <SanKhauTuSinh ts={tuSinh} t={tTuSinh ?? tCuoi + 30 + t} fps={fps} rong={RONG_ND_V93} cao={caoSan} /> : null}
           {chon === 'khong_gian' && khongGian ? <SanKhauKhongGian kg={khongGian} t={tCuoi} rong={RONG_ND_V93} cao={caoSan} lechMay={{k: 0.92}} /> : null}
           {chon === 'san_khau' && sanKhau ? (
             <div style={{position: 'absolute', left: 0, top: 0, width: RONG_ND_V93, height: 648, transform: `scale(${caoSan / 648})`, transformOrigin: 'center top', marginLeft: 0}}>
@@ -165,7 +167,8 @@ export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: stri
             const a = vao(tDong(k));
             const mau = MAU_3DV[d.mau || (['cyan', 'vang', 'ngoc'] as const)[k]] || MAU_3DV.cyan;
             const nhanSach = chuanNhanTomTat(d.chien_thuat);
-            const coNhan = nhanSach.length > 15 ? 24 : 28;
+            // v102.6: nhãn dài (<= 48 ký tự, không cắt cụt) tự co chữ trong 2 dòng
+            const coNhan = nhanSach.length > 30 ? 20 : nhanSach.length > 15 ? 24 : 28;
             return (
               <div key={k} data-tom-tat data-va-cham="outro_tom_tat" style={{position: 'relative', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, padding: '6px 24px 6px 28px', opacity: a,
                 borderTop: k ? '1px solid rgba(147,197,253,0.14)' : 'none', transform: `translateY(${(1 - a) * 8}px)`}}>
@@ -214,8 +217,9 @@ export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: stri
               <>
                 <span style={{width: 54, height: 54, flexShrink: 0, borderRadius: 27, background: mau, color: NEN, fontWeight: 900, fontSize: 28, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>{k + 1}</span>
                 {/* v99.1: nhãn dài xuống tối đa 2 dòng gọn (không cắt "..."): <= 14 ký tự 30 px một dòng, dài hơn 26 px hai dòng */}
-                <span style={{width: giuHinh && nhanSach.length < 12 ? 194 : 268, flexShrink: 0, color: mau, fontWeight: 800, fontSize: nhanSach.length > 14 ? 26 : 30, lineHeight: 1.15,
-                  whiteSpace: nhanSach.length > 14 ? 'normal' : 'nowrap', textWrap: 'balance', overflow: 'hidden', maxHeight: 2 * 1.18 * 30}}><ChuTron s={nhanSach} co={nhanSach.length > 14 ? 26 : 30} mau={mau} dam={800} /></span>
+                {/* v102.6: nhãn > 28 ký tự co 22 px (2 dòng vẫn trọn chữ, không cắt "Tìm giá trị lớn") */}
+                <span style={{width: giuHinh && nhanSach.length < 12 ? 194 : 268, flexShrink: 0, color: mau, fontWeight: 800, fontSize: nhanSach.length > 26 ? 22 : nhanSach.length > 14 ? 26 : 30, lineHeight: 1.15,
+                  whiteSpace: nhanSach.length > 14 ? 'normal' : 'nowrap', textWrap: 'balance', overflow: 'hidden', maxHeight: 2 * 1.18 * 30}}><ChuTron s={nhanSach} co={nhanSach.length > 26 ? 22 : nhanSach.length > 14 ? 26 : 30} mau={mau} dam={800} /></span>
                 <span style={{flex: 1, minWidth: 0, display: 'flex', justifyContent: 'flex-end', overflow: 'hidden'}}>
                   {d.cong_thuc ? <Toan tex={d.cong_thuc} size={38} color="#F4F7FB" maxWidth={380} maxHeight={hDong - 22} /> : null}
                 </span>

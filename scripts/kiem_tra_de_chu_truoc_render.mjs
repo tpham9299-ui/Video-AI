@@ -73,6 +73,15 @@ export function soiDomPhu(dom, {frame = 0, canh = '', thucTe = false, boCuc = ''
     if (dom.kenhCu) them('thuong_hieu', 'Brand', 'Còn tên kênh cũ trên khung hình');
     if (dom.tranIntro) them('TRAN_KHUNG', 'intro_tieu_de', 'Tiêu đề Intro tràn vùng an toàn SAFE_ZONE_TIKTOK');
   }
+  // v102.6: nhánh Hình học (KhungHinhHoc) chỉ được có DUY NHẤT 1 thẻ bước giải T3 tại mỗi thời điểm (thẻ Remotion + ô công thức
+  // Manim/lớp phụ cùng hiện = lỗi đè 2 lớp HH261130-010024-0). Lớp phụ khai báo bằng [data-lop-t3] cũng được đếm.
+  if (dom.hinhHoc && Number(dom.soTheT3) > 1) {
+    them('DE_CHU', 'T3_HAI_LOP', 'Tầng 3 Hình học hiện ' + dom.soTheT3 + ' lớp thẻ cùng lúc (chỉ được 1)');
+  }
+  // v102.6: Outro Hình học không được còn hình / thẻ T3 của phần giải phía trên 3 thẻ tóm tắt
+  if (dom.hinhHoc && dom.outroHien && Number(dom.soTheT3) > 0) {
+    them('DE_CHU', 'OUTRO_DE_T3', 'Outro Hình học còn ' + dom.soTheT3 + ' thẻ bước giải của phần thân bài đè lên tóm tắt');
+  }
   if (thucTe && dom.coVungT2 && dom.hinhT2 === false && /^(Bước |Nội dung)/.test(String(canh))) {
     them('t2_trong', 'Tang2', 'Không thấy hình minh họa hợp lệ trong vùng sân khấu T2');
   }
@@ -125,6 +134,12 @@ export function chonFrame(p, comp) {
     }
   }
   them(lech + giua(chot, Math.min(ket, Math.max(chot + fps, (canhChot?.batDau || 0) + (canhChot?.soFrame || 0)))), 'Kết luận');
+  // v102.6: Hình học (KhungHinhHoc) — thêm 1 khung cuối bước giữa (đổi thẻ T3) để bắt lớp thẻ chồng nhau ở Bước 2..Thử lại
+  const laHH = p.boCuc === 'hinh_phang' || !!p.hinhPhang || /^HINH_/.test(String(p.mon || '')) || k4?.cheDo === 'HINH_PHANG' || !!k4?.khongGian;
+  if (laHH && buoc.length >= 3) {
+    const b = buoc[Math.floor(buoc.length / 2)];
+    them(lech + Math.max(b.a, b.b - Math.round(fps * 0.4)), b.ten + ' (cuối)');
+  }
   if (p.outro) {
     // CTA xuất hiện sau ba dòng tóm tắt, thường muộn hơn giữa Outro.
     const sauCTA = Math.max(p.outro.soFrame * 0.8, 3.2 * fps);
@@ -258,7 +273,11 @@ async function doHopVaDomTrongTrang(opts) {
     return r.width > 0 && r.height > 0 && (r.left < 8 || r.right > 1072 || r.top < 8 || r.bottom > 1912);
   });
 
-  return {hop, dom: {texTho, katexLoi, coVungT2, hinhT2, shape, kenhCu, tranIntro}};
+  const hinhHoc = !!document.querySelector('[data-khung-hinh-hoc]');
+  const soTheT3 = [...document.querySelectorAll('[data-khung-hinh-hoc] [data-vung="t3"] [data-the-giai], [data-lop-t3]')]
+    .filter((el) => doMo(el) > 0.15).length;
+  const outroHien = [...document.querySelectorAll('[data-vung="outro"]')].some((el) => doMo(el) > 0.5);
+  return {hop, dom: {texTho, katexLoi, coVungT2, hinhT2, shape, kenhCu, tranIntro, hinhHoc, soTheT3, outroHien}};
 }
 
 export function chotBaoCao(loi, {boQua = '', soFrame = 0, soHop = 0} = {}) {

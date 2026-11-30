@@ -178,7 +178,7 @@ export const Khung4Tang: React.FC<Khung4TangVao> = (p) => {
   const ra = raIntro(t, G);
   const raThan = raThanBai(t, G);   // v102.3: độ hiện của thân bài (0 suốt lúc chữ Intro còn)
   // v102.3: bước bị Intro che trọn không được đếm -> T1 luôn bắt đầu "BƯỚC 1" khớp cảnh đầu tiên sau Intro
-  const anIntro = useMemo(() => soBuocAnTrongIntro(buoc.map((b) => b.t), G), [buoc, G]);
+  const anIntro = useMemo(() => soBuocAnTrongIntro(buoc.map((b) => b.t), G, buoc.map((b) => `${b.nhan || ''} ${b.tieu_de || ''}`)), [buoc, G]);
   // v99.5: chuyển hồi mượt (CHỈ hiệu ứng hình trong khung có sẵn, không đổi mốc): Intro -> Thân bài = lò xo 10 khung (scale 0.96 -> 1 + trượt lên);
   // Thân bài -> Outro = 9 khung cuối thu nhẹ (scale 1 -> 0.97, trượt lên, mờ bớt) để Outro (tự vào mượt ở Video.tsx) tiếp nối.
   const khungG = Math.round(G * fps);

@@ -17,6 +17,79 @@ _MACRON_MAP = {
 }
 
 
+# ---------------- v102.6: ĐƠN VỊ DÍNH SAU SỐ + làm tròn số + đánh vần tên đoạn (chỉ chuỗi TTS) ----------------
+# "100m" từng đọc "một trăm mờ", "416,67m²" -> "mờ bình phương": các bước sau đổi số -> chữ trước khi kịp đọc đơn vị, chữ "m"
+# đứng riêng rơi vào bảng tên chữ cái. Đổi đơn vị NGAY ĐẦU chuỗi TTS, khi số còn là chữ số.
+DOC_DON_VI = (
+    ("km²", "ki-lô-mét vuông"), ("km2", "ki-lô-mét vuông"), ("cm²", "xăng-ti-mét vuông"), ("cm2", "xăng-ti-mét vuông"),
+    ("cm³", "xăng-ti-mét khối"), ("cm3", "xăng-ti-mét khối"), ("dm²", "đề-xi-mét vuông"), ("dm³", "đề-xi-mét khối"),
+    ("mm²", "mi-li-mét vuông"), ("m²", "mét vuông"), ("m2", "mét vuông"), ("m³", "mét khối"), ("m3", "mét khối"),
+    ("km/h", "ki-lô-mét trên giờ"), ("m/s", "mét trên giây"),
+    ("km", "ki-lô-mét"), ("cm", "xăng-ti-mét"), ("dm", "đề-xi-mét"), ("mm", "mi-li-mét"), ("m", "mét"),
+    ("kg", "ki-lô-gam"), ("ml", "mi-li-lít"), ("g", "gam"), ("ha", "héc-ta"),
+)
+_RE_DON_VI_SAU_SO = re.compile(
+    r"(?<![A-Za-z_\\])(\d+(?:[.,]\d+)?|\d+\{,\}\d+)\s*(?:\\,|\\ |~)?\s*(?:\\(?:text|mathrm)\s*\{\s*)?("
+    + "|".join(re.escape(k) for k, _ in sorted(DOC_DON_VI, key=lambda x: -len(x[0])))
+    + r")(?:\s*\})?(\s*\^\s*\{?\s*([23])\s*\}?)?(?![A-Za-zÀ-ỹ0-9²³/])")
+_DON_VI_MAP = dict(DOC_DON_VI)
+
+
+def doc_don_vi_sau_so(text):
+    """'100m' -> '100 mét', '10cm' -> '10 xăng-ti-mét', '5km' -> '5 ki-lô-mét', '416,67m²' / '416,67 m^2' / '416{,}67\\text{ m}^2'
+    -> '416,67 mét vuông'. Chỉ đổi đơn vị đứng NGAY SAU một số (không đụng biến m, k, g của công thức)."""
+    def thay(mt):
+        so, dv, mu = mt.group(1).replace("{,}", ","), mt.group(2), mt.group(4)
+        if mu and dv in ("m", "cm", "km", "dm", "mm"):
+            dv = dv + ("²" if mu == "2" else "³")
+        doc = _DON_VI_MAP.get(dv)
+        if not doc:
+            return mt.group(0)
+        return "%s %s" % (so, doc)
+    return _RE_DON_VI_SAU_SO.sub(thay, str(text or ""))
+
+
+def lam_tron_so_tts(text, chu_so=2):
+    """Một định dạng số cho TTS khớp màn hình: '416,6667' -> '416,67' (phần nguyên khác 0, > 2 chữ số thập phân)."""
+    def thay(m):
+        nguyen, sep, le = m.group(1), m.group(2), m.group(3)
+        # "1.000.000 đồng" / "12.500": dấu chấm + đúng 3 chữ số là phân cách hàng nghìn, KHÔNG làm tròn
+        if sep == "." and (len(le) == 3 or m.group(4)):
+            return m.group(0)
+        if int(nguyen or "0") == 0 or len(le) <= chu_so:
+            return m.group(0)
+        v = ("%." + str(chu_so) + "f") % round(float(nguyen + "." + le), chu_so)
+        return v.rstrip("0").rstrip(".").replace(".", ",")
+    return re.sub(r"(?<![\d.,])(\d+)([.,])(\d+)((?:\.\d{3})*)(?![\d])", thay, str(text or "").replace("{,}", ","))
+
+
+TEN_CHU_CAI_VIET = {"A": "a", "B": "bê", "C": "xê", "D": "đê", "E": "e", "F": "ép", "G": "gờ", "H": "hát", "I": "i", "J": "giây",
+                    "K": "ca", "L": "lờ", "M": "mờ", "N": "nờ", "O": "o", "P": "pê", "Q": "quy", "R": "rờ", "S": "ét", "T": "tê", "U": "u",
+                    "V": "vê", "W": "vê kép", "X": "ích", "Y": "i dài", "Z": "dét"}
+_NGUYEN_AM = set("aăâeêioôơuưy")
+
+
+def _bo_dau(c):
+    import unicodedata
+    return "".join(x for x in unicodedata.normalize("NFD", c) if unicodedata.category(x) != "Mn").lower()
+
+
+def danh_van_ten(chu):
+    """'EF' -> 'e, ép' (Edge TTS từng nuốt 'e ép' thành 'ép'): hai tên chữ cái liền nhau mà tên trước KẾT THÚC và tên sau BẮT ĐẦU
+    bằng nguyên âm thì chèn dấu phẩy = khoảng ngắt nhẹ; còn lại đọc liền ('AB' -> 'a bê', "A'" -> 'a phẩy')."""
+    s = str(chu or "")
+    phay = s.count("'")
+    ten = [TEN_CHU_CAI_VIET.get(c, c) for c in s.replace("'", "")]
+    ra = ""
+    for k, t in enumerate(ten):
+        if k == 0:
+            ra = t
+            continue
+        truoc, sau = _bo_dau(ten[k - 1][-1:]), _bo_dau(t[:1])
+        ra += (", " if truoc in _NGUYEN_AM and sau in _NGUYEN_AM else " ") + t
+    return ra + (" phẩy" * phay)
+
+
 def tach_ten_diem(ten):
     """Tách chuỗi tên điểm / đường / mặt phẳng thành từng ký tự đọc rõ cho TTS.
     VD: 'SBD' -> 'S B D', 'ABCD' -> 'A B C D', "A'B'C'" -> 'A phẩy B phẩy C phẩy', 'S.ABCD' -> 'S A B C D'.

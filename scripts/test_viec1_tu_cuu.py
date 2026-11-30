@@ -295,7 +295,8 @@ def test_du_phong_moi_tu_khoa_va_khong_khop():
         ("THUC_TE", "Bể nước có vòi chảy vào làm mực nước dâng dần theo thời gian.", "be_nuoc_muc_chat_long"),
         ("THUC_TE", "Một ô tô đang chuyển động với vận tốc 20 m/s thì hãm phanh.", "xe_di_chuyen"),
         ("THUC_TE", "Gửi tiết kiệm ngân hàng với lãi suất kép 6% mỗi năm.", "tui_tien_lai_suat"),
-        ("THUC_TE", "Khu vườn hình chữ nhật có hàng rào và lối đi bao quanh.", "hop_chu_nhat_3d"),
+        ("THUC_TE", "Khu vườn hình chữ nhật có hàng rào và lối đi bao quanh.", "vuon_chu_nhat_bo_song"),   # v102.6: vườn / rào -> sơ đồ 2D, cấm khối hộp 3D
+        ("THUC_TE", "Thùng hình hộp chữ nhật không nắp có thể tích 32 dm³.", "hop_chu_nhat_3d"),
         ("THUC_TE", "Đồng hồ kim giờ và kim phút gặp nhau sau bao nhiêu phút?", "dong_ho_thoi_gian"),
         ("THUC_TE", "Một kiến trúc sư phân bổ 5 điểm phát sóng theo quy tắc riêng.", "so_do_du_kien"),
         ("XAC_SUAT", "Hộp kín chứa 4 viên bi đỏ và 5 viên bi xanh, chọn ngẫu nhiên 2 bi.", "hop_bi_mau"),

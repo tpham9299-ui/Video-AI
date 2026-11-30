@@ -220,6 +220,16 @@ def la_de_co_bi(t):
                           r"(?:hộp|túi|bình)\s+(?:kín\s+)?(?:đựng|chứa)\s+(?:\d+\s+)?(?:viên|quả|bi|bóng)", str(t or "").lower()))
 
 
+RE_VUON_RAO = re.compile(r"mảnh vườn|khu vườn|vườn rau|vườn hoa|mảnh đất|thửa ruộng|khu đất|hàng rào|rào lưới|lưới rào|\brào\b|làm rào|"
+                         r"bờ sông|sát tường|dựa tường|vách ngăn|chuồng|sân chơi|bãi cỏ", re.I)
+
+
+def la_de_vuon_rao(t):
+    """v102.6 (khớp laDeVuonRao_ ở SanKhau.gs): bài rào vườn / chia đất / sát bờ sông (không có khối hộp thật)."""
+    s = str(t or "").lower()
+    return bool(RE_VUON_RAO.search(s)) and not re.search(r"hình hộp|thùng|bể nước|bể cá|lập phương|lăng trụ|cắt (?:bỏ )?(?:4|bốn) góc|gập", s)
+
+
 def doi_tuong_dat_ten(van):
     """Tên đối tượng 1 chữ hoa đứng riêng trong đề ("trạm A, B, C" -> [A, B, C]), tối đa 5."""
     ra = []
@@ -286,14 +296,18 @@ def chon_manh_du_phong(kb):
         manh = "xe_di_chuyen"
     elif re.search(r"đồng hồ|kim giờ|kim phút|thời gian|chu kì|bao nhiêu phút|sau bao lâu", t):
         manh = "dong_ho_thoi_gian"
-    elif not la_tai_chinh and re.search(r"hộp|bìa|thùng|lập phương|lăng trụ|khối|mảnh đất|khu vườn|hàng rào|lối đi|bức tường|diện tích|thể tích|cắt góc|gập", t):
+    elif not la_tai_chinh and la_de_vuon_rao(t_de):
+        # v102.6 (TT261130-002750-0): vườn / mảnh đất / hàng rào / sát bờ sông -> sơ đồ vườn chữ nhật 2D nhìn từ trên,
+        # CẤM khối hộp 3D (hop_chu_nhat_3d) vì sai ngữ nghĩa bài rào lưới / chia đất
+        manh = "vuon_chu_nhat_bo_song"
+    elif not la_tai_chinh and re.search(r"hộp|bìa|thùng|lập phương|lăng trụ|khối|thể tích|cắt góc|gập", t):
         manh = "hop_chu_nhat_3d"
     elif la_tai_chinh:
         manh = "tui_tien_lai_suat"
     else:
         manh = "so_do_du_kien"
     khoi = "non" if RE_KHOI_NON.search(t_de) else ("tru" if RE_KHOI_TRU.search(t_de) else "hop")
-    return {"manh": manh, "mon": "THUC_TE", "bi": {}, "so": _trich_so_lieu(van), "cong_thuc": cong_thuc,
+    return {"manh": manh, "mon": "THUC_TE", "bi": {}, "so": _trich_so_lieu(van), "cong_thuc": cong_thuc, "de": t_de,
             "khoi": khoi, "kich_thuoc": trich_khoi_trai_phang(van), "dap_an": str(kb.get("dap_an_cuoi") or kb.get("dap_an") or "")}
 
 
@@ -411,6 +425,18 @@ def _gia_tri_mo_hinh_buoc(chon, idx, n, nhan_buoc, so_da, vai="phan_tich"):
             m = re.search(r"\d+(?:[.,]\d+)?(?:\s*(?:cm|dm|mm|km|m)\b)?", str(chon.get("dap_an") or ""))
             d = ("d = " + m.group(0)) if m else "d min"
         gt = {"khoi": khoi, "pha": pha, "a": a, "b": b, "d": d, "bay": "Không xuyên"}
+        return gt, ("ket" if da_cong_bo else mau), nhan_sach
+
+    if manh == "vuon_chu_nhat_bo_song":
+        de = str(chon.get("de") or "")
+        so_vach = 2 if re.search(r"(?:2|hai) vách|chia (?:thành )?(?:3|ba) (?:ô|phần|khu)", de) else (1 if re.search(r"vách ngăn|chia (?:thành )?(?:2|hai) (?:ô|phần|khu)", de) else 0)
+        bo = "tuong" if re.search(r"tường", de) else ("song" if re.search(r"sông|bờ|kênh|suối|hồ", de) else "khong")
+        pha = {"de_bai": 0, "bay": 1, "phan_tich": 1, "tinh_toan": 2}.get(vai, 3)
+        gt = {"x": "x", "y": "y", "vach": so_vach, "bo": bo, "pha": pha}
+        if da_cong_bo:
+            m = re.search(r"\d+(?:[.,]\d+)?", str(chon.get("dap_an") or ""))
+            if m:
+                gt["s"] = "S = " + __import__("khung4tang.moc_thoi_gian", fromlist=["x"]).lam_tron_so_hien(m.group(0).replace(".", ","))
         return gt, ("ket" if da_cong_bo else mau), nhan_sach
 
     if manh == "o_quy_tac_nhan":

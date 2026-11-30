@@ -18,13 +18,24 @@ export function nhanPhuBuoc(nhan: string | undefined | null, j = 0, n = 0): stri
 
 // v102.3 — số bước HIỂN THỊ luôn liên tục từ "BƯỚC 1" sau Intro. Bước nằm trọn trong Intro (bước kế tiếp bắt đầu trước khi
 // Intro bắt đầu tan, G - 0,3 s) không bao giờ lộ trên màn -> không được tính, tránh T1 nhảy thẳng "BƯỚC 2".
-export function soBuocAnTrongIntro(moc: number[], G: number): number {
-  if (!(G > 0)) return 0;
+// v102.6 (VD261130-081208-0, TT261130-002750-0 vẫn hiện "BƯỚC 2" ở cảnh đầu sau Intro):
+//  (a) bước chỉ LÓE < 1 s sau khi Intro tan (bước kế tiếp bắt đầu trước G + 1 s) cũng không được tính;
+//  (b) cảnh ĐỀ BÀI luôn là "BƯỚC 1": bước móc câu / mở đầu đứng TRƯỚC bước đề bài (j <= 2) không đánh số.
+const RE_DE_BAI = /đề\s*bài|đọc\s*đề|tóm\s*tắt\s*đề|dữ\s*kiện|^\s*đề\s*$/i;
+export const LO_SAU_INTRO = 1.0;
+export function soBuocAnTrongIntro(moc: number[], G: number, nhan?: (string | undefined | null)[]): number {
   let an = 0;
-  for (let j = 0; j + 1 < moc.length; j++) {
-    if (moc[j + 1] <= G - 0.3) an = j + 1;
-    else break;
+  if (G > 0) {
+    for (let j = 0; j + 1 < moc.length; j++) {
+      if (moc[j + 1] <= G + LO_SAU_INTRO) an = j + 1;
+      else break;
+    }
   }
-  return an;
+  if (nhan && nhan.length > 1) {
+    const jDe = nhan.findIndex((x) => RE_DE_BAI.test(String(x ?? '')));
+    if (jDe > 0 && jDe <= 2) an = Math.max(an, jDe);
+  }
+  return Math.min(an, Math.max(0, moc.length - 1));
 }
-export const soHienBuoc = (i: number, an: number) => Math.max(1, i + 1 - an);
+// Bước bị ẩn số (móc câu trước Đề bài) vẫn có thể hiện thoáng qua -> trả 0 (TangTieuDe in "MỞ ĐẦU" thay vì "BƯỚC 1" lặp)
+export const soHienBuoc = (i: number, an: number) => (i < an ? 0 : i + 1 - an);

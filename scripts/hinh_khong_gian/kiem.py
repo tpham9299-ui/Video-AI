@@ -176,6 +176,10 @@ def doc_gia_tri(s):
     if not x:
         return None
     x = re.sub(r"\^\s*\{?\\circ\}?|°|\\degree|độ", "", x)
+    # v102.6: căn TRƯỚC phân số -> "\dfrac{a\sqrt{6}}{3}", "\dfrac{4\sqrt{6}}{3}" (ngoặc lồng) đọc được; trước đây trả None
+    # (số đo dạng này không hề được kiểm)
+    x = re.sub(r"\\sqrt\s*\[(\d+)\]\s*\{([^{}]*)\}", r"((\2)**(1/\1))", x)
+    x = re.sub(r"\\sqrt\s*\{([^{}]*)\}", r"((\1)**0.5)", x)
     x = re.sub(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", r"((\1)/(\2))", x)
     for _ in range(3):
         x = re.sub(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", r"((\1)/(\2))", x)

@@ -1908,8 +1908,35 @@ function danhSachTheTuDe_(de) {
   for (var j = 1; j <= n0; j++) ds0.push(String(j));
   return { n: n0, ds: ds0, nhan: (mSo ? mSo[1] : n0) + ' tấm thẻ (1 → ' + (mSo ? mSo[1] : n0) + ')' };
 }
+// v102.6 (VD261130-005712-0): "3 hộp chứa thẻ đỏ và xanh" -> CẤM gán cứng 9 thẻ 1..9 (the_de_2): dựng thẻ theo MÀU / HỘP của đề
+var MAU_THE_ = {'đỏ': 'do', 'xanh': 'xanh_duong', 'vàng': 'vang', 'trắng': 'trang', 'đen': 'den', 'tím': 'tim', 'hồng': 'hong', 'cam': 'cam'};
+function theNhieuHopHoacMau_(de) {
+  var s = String(de || '').toLowerCase();
+  var soHop = 0;
+  var mHop = /(\d+|hai|ba|bốn|năm)\s+(?:cái\s+)?(?:hộp|túi|bình)/.exec(s);
+  if (mHop) soHop = ({hai: 2, ba: 3, 'bốn': 4, 'năm': 5})[mHop[1]] || Number(mHop[1]) || 0;
+  if (!soHop) soHop = (s.match(/hộp\s+(?:thứ\s+)?(?:1|2|3|i|ii|iii|một|hai|ba)\b/g) || []).length >= 2 ? 2 : 0;
+  var mau = [];
+  var re = /(?:(\d+)\s+)?(?:tấm\s+|chiếc\s+)?thẻ\s+(?:màu\s+)?(đỏ|xanh|vàng|trắng|đen|tím|hồng|cam)/g, m;
+  while ((m = re.exec(s))) { if (!mau.some(function (x) { return x.mau === m[2]; })) mau.push({mau: m[2], so: Number(m[1]) || 0}); }
+  var re2 = /thẻ\s+(?:màu\s+)?(đỏ|xanh|vàng|trắng|đen|tím|hồng|cam)(?:\s+(?:và|,)\s+(đỏ|xanh|vàng|trắng|đen|tím|hồng|cam))?/g;
+  while ((m = re2.exec(s))) [m[1], m[2]].forEach(function (c) { if (c && !mau.some(function (x) { return x.mau === c; })) mau.push({mau: c, so: 0}); });
+  if (soHop < 2 && mau.length < 2) return null;
+  var ds = [], dsMau = [];
+  var nMoi = Math.max(1, Math.min(4, Math.floor(9 / Math.max(1, mau.length || 1))));
+  (mau.length ? mau : [{mau: 'đỏ', so: 0}]).forEach(function (x) {
+    var n = Math.max(1, Math.min(nMoi, x.so || nMoi));
+    for (var k = 0; k < n; k++) { ds.push(x.mau.charAt(0).toUpperCase()); dsMau.push(MAU_THE_[x.mau] || 'cam'); }
+  });
+  var nhan = (soHop >= 2 ? soHop + ' hộp · ' : '') + 'thẻ ' + (mau.length ? mau.map(function (x) { return x.mau; }).join(' / ') : 'nhiều màu');
+  return { n: ds.length, ds: ds, ds_mau: dsMau, nhan: nhan, so_hop: soHop };
+}
 function taoVatXacSuatTheoDe_(de, idx) {
   var s = String(de || '').toLowerCase();
+  var theMau = /thẻ|phiếu/.test(s) ? theNhieuHopHoacMau_(de) : null;
+  if (theMau) {
+    return { id: 'the_mau_' + idx, loai: 'the', x: 50, y: 36, co: 0.92, buoc: 1, so_luong: theMau.n, ds: theMau.ds, ds_mau: theMau.ds_mau, mau: 'cam', nhan: theMau.nhan };
+  }
   if (laDeTamThe_(s)) {
     var tt = danhSachTheTuDe_(de);
     return { id: 'the_de_' + idx, loai: 'the', x: 50, y: 36, co: 0.92, buoc: 1, so_luong: tt.n, ds: tt.ds, mau: 'cam', nhan: tt.nhan };

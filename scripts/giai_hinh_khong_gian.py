@@ -11,6 +11,7 @@ Chuỗi xử lý: GDPT 2018 -> dựng khối (tỷ lệ vàng h/a = 1,28 khi đ�
 -> số đo đối chiếu đáp án -> thiết diện + mặt bung + đoạn kéo dài -> JSON cho src/khonggian (Remotion).
 """
 import itertools
+import re
 import json
 import os
 import sys
@@ -57,6 +58,43 @@ def kiem_bat_ky(d):
 def _ty(v):
     from hinh_khong_gian.hinh import doc_ty_le
     return doc_ty_le(v)
+
+
+_SO_MU_DO_DAI = {"do_dai": 1, "khoang_cach_diem_mat": 1, "khoang_cach_diem_duong": 1, "khoang_cach_hai_duong": 1, "the_tich": 3,
+                 "dien_tich": 2}
+
+
+def _cac_canh_that(kb, hkg):
+    """Các độ dài cạnh cụ thể của đề: 'AB = 4', 'cạnh đáy bằng 4', 'cạnh a = 2', 'kich_thuoc' {"AB": 4}, 'a = 3 cm' (tối đa 8 số)."""
+    van = " ".join(str(kb.get(k) or "") for k in ("de_bai", "de_goc")) + " " + json.dumps(hkg.get("cho") or hkg.get("gia_thiet") or "", ensure_ascii=False)
+    van = van.replace("{,}", ",")
+    ra = []
+    for m in re.finditer(r"(?:\b[A-Z]{2}\s*=\s*|cạnh(?:\s+(?:đáy|bên|bằng|là|dài))*\s*(?:a\s*=\s*)?|\ba\s*=\s*)(\d+(?:[.,]\d+)?)(?![\d])", van):
+        try:
+            x = float(m.group(1).replace(",", "."))
+        except ValueError:
+            continue
+        if x > 0 and x not in ra:
+            ra.append(x)
+    kt = (hkg.get("khoi") or {}).get("kich_thuoc")
+    if isinstance(kt, dict):
+        for v in kt.values():
+            if isinstance(v, (int, float)) and v > 0 and float(v) not in ra:
+                ra.append(float(v))
+    return ra[:8]
+
+
+def he_so_quy_doi(v, ky, loai, a, kb, hkg):
+    """Hệ số k (độ dài) để máy tính v (đơn vị khối dựng, cạnh AB = a) khớp kịch bản ky: thử k = L / a (L = cạnh thật của đề) và
+    k = 1 / a (kịch bản ghi theo tham số a). Góc (độ) không quy đổi. Trả None nếu không có k nào khớp."""
+    mu = _SO_MU_DO_DAI.get(str(loai or ""))
+    if not mu or not a or v is None or ky is None:
+        return None
+    ung = [L / a for L in _cac_canh_that(kb, hkg)] + [1.0 / a]
+    for k in ung:
+        if k > 0 and abs(k - 1.0) > 1e-9 and abs(v * k ** mu - ky) <= 1e-3 * max(1.0, abs(ky)):
+            return k ** mu
+    return None
 
 
 def _diem_ten(hkg):
@@ -149,6 +187,14 @@ def _giai(kb, chi_kiem=False):
         ky = kiem.doc_gia_tri(dl.get("gia_tri"))
         so_do.append({**dl, "may_tinh": round(v, 6)})
         if ky is None:
+            continue
+        # v102.6 (HH261130-023843-0): đề cho cạnh THẬT (AB = 4) mà khối dựng theo đơn vị a = 1 (hoặc kịch bản ghi theo a)
+        # -> 2√2 = 2,8284 bị so với 0,7071 rồi loại oan. Thử các hệ số quy đổi cạnh trích từ đề / kích thước khối.
+        k_doi = he_so_quy_doi(v, ky, dl.get("loai"), a, kb, hkg)
+        if k_doi is not None and that and abs(v - ky) > 1e-3 * max(1.0, abs(ky)):
+            canh_bao.append("số đo %s: quy đổi đơn vị cạnh ×%s (máy %.4f -> %.4f = kịch bản)" % (
+                dl.get("loai"), ("%.4g" % k_doi), v, v * k_doi))
+            so_do[-1]["may_tinh_quy_doi"] = round(v * k_doi, 6)
             continue
         if that and abs(v - ky) > 1e-3 * max(1.0, abs(ky)):
             loi.append(_loi("KG_SAI_SO_DO", "%s: máy tính %.4f, kịch bản ghi %s (= %.4f)" % (dl.get("loai"), v, dl.get("gia_tri"), ky),

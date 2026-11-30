@@ -270,9 +270,28 @@ function phanTichThe(th: TheGiai): {van: string; dau: ':' | '=' | ''; lhs: strin
   return {van, dau, lhs, tu, tuDong};
 }
 
+// v102.6 (TT261130-002750-0): "Đáp số: 416,6667" (công thức) và thẻ chữ nhãn "Đáp số" / "416,6667" là MỘT ý -> so theo
+// GIÁ TRỊ số (làm tròn 2 chữ số) khi một trong hai thẻ là thẻ đáp số (chot / nhãn "Đáp số|Đáp án|Kết luận").
+const soCuaThe = (th: TheGiai): string[] => {
+  const goc = th.loai === 'cong_thuc' ? (th.dong || []).join(' ') : th.loai === 'chu' ? String(th.noi_dung || '') : '';
+  return (goc.replace(/\{,\}/g, ',').match(/\d+(?:[.,]\d+)?/g) || []).map((x) => {
+    const v = Number(x.replace(',', '.'));
+    return Number.isFinite(v) ? (Math.round(v * 100) / 100).toString() : x;
+  });
+};
+const laTheDapSo = (th: TheGiai) => !!th.chot || /đáp\s*(?:số|án)|kết\s*luận/i.test(`${th.nhan || ''} ${th.loai === 'cong_thuc' ? (th.dong || [])[0] || '' : th.loai === 'chu' ? th.noi_dung || '' : ''}`);
+export function trungGiaTriDapSo(theA: TheGiai, theB: TheGiai): boolean {
+  if (!laTheDapSo(theA) && !laTheDapSo(theB)) return false;
+  const sa = soCuaThe(theA), sb = soCuaThe(theB);
+  if (!sa.length || !sb.length || sa.length > 2 || sb.length > 2) return false;
+  const cuoiA = sa[sa.length - 1], cuoiB = sb[sb.length - 1];
+  return cuoiA === cuoiB;
+}
+
 function laTheTrung(a: ReturnType<typeof phanTichThe>, b: ReturnType<typeof phanTichThe>, theA: TheGiai, theB: TheGiai): boolean {
   if (!a.van || !b.van) return false;
   if (a.van === b.van) return true;
+  if (trungGiaTriDapSo(theA, theB)) return true;
   if (a.lhs && b.lhs && a.lhs === b.lhs) {
     // Cùng vế trái định nghĩa ":" (VD "Ā : ...") -> chắc chắn trùng
     if (a.dau === ':' && b.dau === ':') return true;
@@ -323,10 +342,26 @@ export function locTheTrungTrongBuoc(the: TheGiai[]): TheGiai[] {
   return kq.map((x) => x.th);
 }
 
+// v102.6 (VD261130-081208-0: T3 trống ~10 s khi đang đọc bước Tính toán): thẻ ĐẦU của bước không phải thẻ đáp án mà mốc
+// hiện > 1,5 s sau đầu bước -> kéo về đầu bước (các dòng sau giữ mốc lời đọc). Thẻ chot giữ nguyên mốc công bố (không lộ sớm).
+export const TRE_THE_DAU_TOI_DA = 1.5;
+export function keoTheDauVeDauBuoc(b: BuocGiai): BuocGiai {
+  if (!b.the?.length) return b;
+  const th0 = b.the[0];
+  if (th0.chot) return b;
+  const t0 = tTheCua(b, 0);
+  const moi = b.t + RA_TIEU_DE + 0.25;
+  if (t0 - b.t <= TRE_THE_DAU_TOI_DA) return b;
+  const dau: TheGiai = th0.loai === 'cong_thuc' && th0.moc?.length
+    ? {...th0, t: moi, moc: [moi, ...th0.moc.slice(1)]}
+    : {...th0, t: moi};
+  return {...b, the: [dau, ...b.the.slice(1)]};
+}
+
 export const TangTheGiai: React.FC<{buoc: BuocGiai[]; i: number; t: number; mau: (b: BuocGiai) => string}> = ({buoc, i, t, mau}) => {
   if (i < 0) return null;
   const bGoc = buoc[i];
-  const b = {...bGoc, the: locTheTrungTrongBuoc(bGoc.the)};
+  const b = keoTheDauVeDauBuoc({...bGoc, the: locTheTrungTrongBuoc(bGoc.the)});
   const truocGoc = i > 0 ? buoc[i - 1] : null;
   const truoc = truocGoc ? {...truocGoc, the: locTheTrungTrongBuoc(truocGoc.the)} : null;
   const ra = truoc ? 1 - kep01((t - b.t) / RA_TIEU_DE) : 0;

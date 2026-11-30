@@ -185,12 +185,16 @@ const TU_VIET_THUONG = new Set([
 ]);
 
 const coDauViet = (s: string) => /[À-ỹđĐ]/.test(s);
+const HAM_TOAN_LATIN = new Set(['sin', 'cos', 'tan', 'cot', 'sinh', 'cosh', 'tanh', 'sqrt', 'frac', 'dfrac', 'arcsin', 'arccos', 'arctan', 'log', 'ln', 'lim', 'max', 'min', 'mod', 'gcd', 'lcm', 'sup', 'inf', 'det', 'perp', 'cdot', 'times', 'circ', 'angle', 'widehat', 'overline', 'text', 'textcolor', 'mathrm']);
 const laTuViet = (w: string): boolean => {
   const clean = w.replace(/^[([{"'“.,;:!?·-]+|[)\]}"'”.,;:!?·-]+$/g, '');
   if (!clean) return false;
   if (coDauViet(clean)) return true;
   if (/^[a-z]{2,}$/.test(clean) && TU_VIET_THUONG.has(clean)) return true;
   if (/^[A-Z][a-z]{2,}$/.test(clean) && TU_VIET_THUONG.has(clean.toLowerCase())) return true;
+  // v102.6: từ Latin >= 3 chữ không phải tên hàm Toán / tích biến ("video", "thi", "share") là CHỮ: trước đây rơi vào KaTeX
+  // (chế độ toán bỏ dấu cách) -> "Lưu videoôn thi".
+  if (/^[A-Za-z][a-z]{2,}$/.test(clean) && !HAM_TOAN_LATIN.has(clean.toLowerCase()) && !/^[abcdxyzmnpqrkst]+$/i.test(clean)) return true;
   return false;
 };
 
@@ -1142,6 +1146,7 @@ const XemTruocHinhPhang2D: React.FC<{hinh: HinhPhang2DPreview; t: number; rong: 
             {laTo ? <circle cx={px} cy={py} r={11} fill={mauNhan} opacity={0.22} /> : null}
             <circle cx={px} cy={py} r={5.2} fill={laTo ? mauNhan : '#F8FAFC'} stroke="#07142B" strokeWidth={2} />
             <text
+              data-va-cham="nhan_dinh_t2"
               x={nx}
               y={ny}
               textAnchor="middle"
@@ -1348,6 +1353,7 @@ const TangGiaiHinhHoc: React.FC<{
           }}
         >
           <span
+            data-va-cham="badge_buoc_t3"
             style={{
               flexShrink: 0,
               padding: '3px 12px',
@@ -1366,6 +1372,7 @@ const TangGiaiHinhHoc: React.FC<{
             {chot ? 'KẾT LUẬN' : `BƯỚC ${String(iHien + 1).padStart(2, '0')}`}
           </span>
           {bHien?.tieu_de ? (
+            <span data-va-cham="tieu_de_t3" style={{display: 'inline-flex', minWidth: 0}}>
             <VanBanToan
               raw={bHien.tieu_de}
               size={28}
@@ -1375,6 +1382,7 @@ const TangGiaiHinhHoc: React.FC<{
               maxWidth={RONG_ND - 220}
               align="left"
             />
+            </span>
           ) : null}
         </div>
 
@@ -1402,6 +1410,7 @@ const TangGiaiHinhHoc: React.FC<{
             return (
               <div
                 key={k}
+                data-va-cham="dong_t3"
                 style={{
                   opacity: ak,
                   translate: `0px ${((1 - ak) * 6).toFixed(1)}px`,

@@ -1,0 +1,195 @@
+{
+ "id": "TT261130-V1026-RAO",
+ "mon": "THUC_TE",
+ "luong": "thuc_te_xac_suat",
+ "lop": "10",
+ "tieu_de": "Rào vườn sát bờ sông lớn nhất",
+ "chu_de": "Hàm số bậc hai và tối ưu",
+ "chu_de_ngan": "HÀM SỐ BẬC HAI VÀ TỐI ƯU",
+ "cau_hook": "RÀO VƯỜN SÁT BỜ SÔNG, DIỆN TÍCH LỚN NHẤT BAO NHIÊU NẾU CHỈ CÓ 100 MÉT LƯỚI VÀ MỘT VÁCH NGĂN Ở GIỮA",
+ "de_bai": "Bác An dùng 100 m lưới để rào một mảnh vườn hình chữ nhật sát bờ sông (cạnh sát sông không rào), có một vách ngăn vuông góc với bờ chia đôi vườn. Tìm diện tích lớn nhất của mảnh vườn.",
+ "dap_an_cuoi": "416,6667",
+ "cta": "Bình luận nếu bạn đếm đúng số đoạn rào nhé!",
+ "canh": [
+  {
+   "so": 1,
+   "loai": "de_bai",
+   "loi_thoai": "Bác An có 100m lưới, rào vườn sát bờ sông và thêm một vách ngăn. Diện tích lớn nhất là bao nhiêu?",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 2,
+   "loai": "tinh_toan",
+   "loi_thoai": "Gọi x là cạnh vuông góc bờ. Có ba đoạn x gồm cả vách, và một đoạn y song song bờ.",
+   "noi_dung_man_hinh": [
+    "3x + y = 100"
+   ]
+  },
+  {
+   "so": 3,
+   "loai": "tinh_toan",
+   "loi_thoai": "Suy ra y bằng 100 trừ 3x, diện tích S bằng x nhân y.",
+   "noi_dung_man_hinh": [
+    "S(x) = x(100 - 3x)"
+   ]
+  },
+  {
+   "so": 4,
+   "loai": "tinh_toan",
+   "loi_thoai": "Đỉnh parabol tại x bằng 50 phần 3, thay vào S ta được khoảng 416,6667m².",
+   "noi_dung_man_hinh": [
+    "x = \\dfrac{50}{3}"
+   ]
+  },
+  {
+   "so": 5,
+   "loai": "dap_an",
+   "loi_thoai": "Vậy diện tích lớn nhất là 416,6667m², khi x bằng 50 phần 3 mét.",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 6,
+   "loai": "thu_lai",
+   "loi_thoai": "Thử lại: ba đoạn 50 phần 3 là 50m, cộng y bằng 50m, đúng 100m lưới.",
+   "noi_dung_man_hinh": [
+    "3 \\cdot \\dfrac{50}{3} + 50 = 100"
+   ]
+  },
+  {
+   "so": 7,
+   "loai": "ket_luan",
+   "loi_thoai": "Đếm đúng số đoạn rào là thắng nửa bài!",
+   "noi_dung_man_hinh": []
+  }
+ ],
+ "khung4tang": {
+  "canh_3d_vector": {
+   "doi_tuong": [
+    {
+     "id": "vuon",
+     "loai": "hinh_hop",
+     "tam": [
+      0,
+      0,
+      0
+     ],
+     "kich_thuoc": [
+      3,
+      2,
+      0.4
+     ],
+     "mau": "cyan"
+    }
+   ],
+   "buoc": [
+    {
+     "khi_noi": "rào vườn"
+    }
+   ]
+  },
+  "buoc": [
+   {
+    "canh": 1,
+    "nhan": "Đề bài",
+    "tieu_de": "100 m lưới, 1 vách ngăn",
+    "the": [
+     {
+      "loai": "chu",
+      "noi_dung": "Rào 3 cạnh + 1 vách, cạnh sát sông bỏ trống"
+     }
+    ]
+   },
+   {
+    "canh": 2,
+    "khi_noi": "Gọi x là cạnh",
+    "nhan": "Đặt ẩn",
+    "tieu_de": "Đếm đoạn rào",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "3x + y = 100"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 3,
+    "khi_noi": "diện tích S bằng",
+    "nhan": "Lập hàm",
+    "tieu_de": "Hàm diện tích",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "S(x) = x(100 - 3x)"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 4,
+    "khi_noi": "Đỉnh parabol",
+    "nhan": "Tính toán",
+    "tieu_de": "Đỉnh parabol",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "x = \\dfrac{50}{3}"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 5,
+    "khi_noi": "Vậy diện tích lớn nhất",
+    "nhan": "Đáp án",
+    "tieu_de": "Diện tích lớn nhất",
+    "mau": "vang",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "chot": true,
+      "dong": [
+       "\\text{Đáp số: } 416{,}6667"
+      ]
+     },
+     {
+      "loai": "chu",
+      "nhan": "Đáp số",
+      "noi_dung": "416,6667"
+     }
+    ]
+   },
+   {
+    "canh": 6,
+    "khi_noi": "Thử lại",
+    "nhan": "Thử lại",
+    "tieu_de": "Đủ 100 m lưới?",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "3 \\cdot \\dfrac{50}{3} + 50 = 100"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "tom_tat_3_buoc": [
+  {
+   "chien_thuat": "Đếm đúng số đoạn rào",
+   "cong_thuc": "3x + y = 100"
+  },
+  {
+   "chien_thuat": "Lập hàm diện tích bậc hai",
+   "cong_thuc": "S(x) = x(100 - 3x)"
+  },
+  {
+   "chien_thuat": "Tìm giá trị lớn nhất của diện tích tại đỉnh",
+   "cong_thuc": "S_{\\max} \\approx 416{,}67"
+  }
+ ]
+}

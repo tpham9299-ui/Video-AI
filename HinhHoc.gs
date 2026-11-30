@@ -393,7 +393,8 @@ function giaiHinhTinh_(r, de, t0, deGiai, phuongPhap2) {
   var lopC = typeof chuanLop_ === 'function' ? chuanLop_(r.lop) : String(r.lop || '');
   var deDayDu = deGiai || (de + (typeof yeuCauKienThucLop_ === 'function' ? '\n\n' + yeuCauKienThucLop_(r.lop, 'HINH_HOC') : ''));
   var pp2 = phuongPhap2 || ((!laHinhKhongGian_(r.de_bai) || lopC === '12') ? 'tọa độ, véc tơ hoặc lượng giác' : 'véc tơ không gian, lượng giác hoặc hướng tổng hợp khác (KHÔNG gắn hệ tọa độ Oxyz)');
-  var dinhDang = 'Đáp số cuối là MỘT con số (độ dài / số đo góc theo độ / diện tích / thể tích / tỉ số). Được phép KẺ THÊM ĐƯỜNG THẲNG PHỤ (đường cao, hình chiếu, trung tuyến...) để tính toán. Nếu đề yêu cầu làm tròn thì "gia_tri" là số ĐÃ làm tròn đúng yêu cầu; nếu không thì giữ ít nhất 4 chữ số có nghĩa. ' +
+  var dinhDang = (typeof LUAT_DU_GIA_THIET_ !== 'undefined' ? LUAT_DU_GIA_THIET_ : '') +   // v102.6: không thay số đo không có trong đề (OE = 20)
+    'Đáp số cuối là MỘT con số (độ dài / số đo góc theo độ / diện tích / thể tích / tỉ số). Được phép KẺ THÊM ĐƯỜNG THẲNG PHỤ (đường cao, hình chiếu, trung tuyến...) để tính toán. Nếu đề yêu cầu làm tròn thì "gia_tri" là số ĐÃ làm tròn đúng yêu cầu; nếu không thì giữ ít nhất 4 chữ số có nghĩa. ' +
     'Nếu đề thiếu dữ kiện hoặc mơ hồ (nhiều cấu hình cho đáp số khác nhau) thì ghi rõ vào "de_co_van_de". ' +
     'Trả JSON: {"y_tuong":"ý then chốt","duong_phu":["đường kẻ thêm nếu có"],"cac_buoc":["mỗi bước: khẳng định + lý do"],"gia_tri":0,"don_vi":"","dap_an_hien":"câu trả lời ngắn có đơn vị, ví dụ AB = 6 cm","de_co_van_de":""}\n\n';
   var maPrompt = HUONG_DAN_MA_HINH_ + 'Tính đại lượng đề hỏi từ tọa độ (nếu đề có tham số tự do mà đáp số không phụ thuộc tham số thì thử vài cấu hình và trả giá trị chung). ' +

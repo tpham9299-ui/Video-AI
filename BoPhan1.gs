@@ -561,6 +561,7 @@ function giaiThucTe_(r) {
   var de = 'Bài toán thực tế (lớp ' + r.lop + '):\n' + r.de_bai + (luuY ? '\n\n' + luuY : '') + khoaNgoNhanDe_(r.de_bai, 'THUC_TE');   // v99.2
   var dinhDang = 'Đáp số cuối là MỘT con số (đại lượng đề hỏi). Nếu đề yêu cầu làm tròn thì "gia_tri" là số ĐÃ làm tròn đúng yêu cầu; nếu không thì giữ ít nhất 4 chữ số có nghĩa. ' +
     'BẮT BUỘC THỬ NGƯỢC: thay đáp số vào lại TẤT CẢ dữ kiện của đề và tính lại (ví dụ đề cho tổng 260 thì tính lại tổng với đáp số tìm được xem có đúng 260 không). ' +
+    (typeof LUAT_RAO_VUON_ !== 'undefined' && /rào|vườn|mảnh đất|thửa ruộng|bờ sông|vách ngăn|hàng rào|lưới/i.test(String(r.de_bai || '')) ? LUAT_RAO_VUON_ : '') +   // v102.6
     'Nếu đề KHÔNG có đáp số thỏa mãn chính xác mọi dữ kiện (cần số nguyên mà phương trình không có nghiệm nguyên, dữ kiện mâu thuẫn, thiếu dữ kiện) thì ghi rõ vào "de_co_van_de" ' +
     'và chọn CÁCH HIỂU HỢP LÝ NHẤT để vẫn trả lời được (ví dụ: xếp được tối đa bao nhiêu tầng trọn vẹn và còn dư bao nhiêu), ghi cách hiểu đó trong "de_co_van_de"; đề bình thường thì để "de_co_van_de" rỗng. ' +
     'Trả JSON: {"mo_hinh":"đặt ẩn, điều kiện, hàm/biểu thức cần xét","cac_buoc":["..."],"gia_tri":0,"don_vi":"","dap_an_hien":"câu trả lời ngắn có đơn vị, ví dụ x = 4 m; S = 48 m²","thu_nguoc":"phép thử lại với đáp số","de_co_van_de":"","nut_that":"bước đột phá 1 câu","do_gon":1-10}\n\n';
@@ -1630,6 +1631,25 @@ function schemaKichBan_(soCanh) {
 // PHA 2A (SCRIPT-FIRST): Biên kịch sư phạm thuần (model nặng, SUY_NGHI_BIEN_KICH = high).
 // Chỉ nhận: đề bài, 2 cách giải đã kiểm chứng BP1, 1 mẫu vàng cùng chuyên mục (mau_vang/), tối đa 5 luật từ bai_hoc_edit.json.
 // KHÔNG bắt AI tự viết mã SVG hay tự điền bảng đếm xác suất tay — chỉ xuất kịch bản sư phạm + mo_ta_minh_hoa tiếng Việt.
+// v102.6: 3 lỗi Toán/giả thiết thật ngày 30/11 (TT261130-002750-0 rào vườn sai phương trình, HH261130-010024-0 thiếu OE = 20,
+// đọc lặp đề / lặp phép tính) -> chốt thành luật dùng chung cho BP1 (giải) và BP2 (kịch bản). Chỉ là chỉ dẫn prompt, KHÔNG thêm cửa cứng.
+var LUAT_RAO_VUON_ = 'RÀO VƯỜN / CHIA ĐẤT HÌNH CHỮ NHẬT (BẮT BUỘC ĐẾM ĐOẠN RÀO): vẽ nháp rồi đếm TỪNG đoạn lưới độc lập trước khi lập phương trình. ' +
+  'Cạnh sát bờ sông / bức tường KHÔNG rào; mỗi vách ngăn là thêm 1 đoạn song song với cạnh vuông góc bờ. ' +
+  'Ví dụ chuẩn: 1 cạnh sát sông không rào + 1 vách ngăn => ĐÚNG 4 đoạn lưới: vách vuông góc bờ -> 3 đoạn vuông góc + 1 đoạn song song bờ => 3x + y = L (hay x + 3y = L nếu đặt ẩn ngược); ' +
+  'vách song song bờ -> 2 đoạn vuông góc + 2 đoạn song song => 2x + 2y = L; ' +
+  'rào đủ 4 cạnh + 1 vách => 2x + 3y = L (hoặc 3x + 2y = L). CẤM viết phương trình có số đoạn khác số đoạn đã đếm (vd 1 cạnh sát sông + 1 vách mà viết 3x + 2y = L = 5 đoạn là SAI). ' +
+  'Ghi rõ phép đếm "có ... đoạn dài x, ... đoạn dài y" trong lời giải và thử ngược tổng chiều dài lưới = L. ';
+var LUAT_DU_GIA_THIET_ = 'ĐỦ GIẢ THIẾT (BẮT BUỘC): MỌI hằng số cụ thể được thay vào công thức ở bước tính (vd OE = 20 cm, R = 5, AB = 4) PHẢI có sẵn trong ĐỀ BÀI GỐC ' +
+  'và được nêu rõ ở thanh ghim đề + lời đọc Bước 1; cấm tự bịa thêm số đo không có trong đề. Đề thiếu số đo cần thiết thì ghi "de_co_van_de", không tự điền. ';
+var LUAT_KHONG_LAP_ = 'KHÔNG LẶP: lời Bước 1 (Đề bài) CHỈ đọc đề MỘT lần (cấm đọc lại đề lần 2 liên tiếp, cấm câu "nhắc lại đề"); ' +
+  'trong cùng một bước (đặc biệt bước Tính toán) cấm lặp NGUYÊN VĂN cùng một phép tính hai lần — mỗi câu phải thêm thông tin mới. ';
+function luatChongSaiV1026_(r) {
+  var de = String((r && r.de_bai) || '');
+  var laVuon = /rào|vườn|mảnh đất|thửa ruộng|bờ sông|vách ngăn|hàng rào|lưới/i.test(de);
+  var laHinh = /HINH/i.test(String((r && r.mon) || '')) || /tam giác|đường tròn|tiếp tuyến|hình chóp|lăng trụ/i.test(de);
+  return (laVuon ? LUAT_RAO_VUON_ : '') + (laHinh || !laVuon ? LUAT_DU_GIA_THIET_ : '') + LUAT_KHONG_LAP_;
+}
+
 function taoPromptPha2A_(r, c1, c2) {
   var hh = typeof laMonHinhHoc_ === 'function' && laMonHinhHoc_(r);
   var b1 = ((c1 && c1.cac_buoc) || []).map(function (b, i) { return (i + 1) + '. ' + (typeof b === 'string' ? b : JSON.stringify(b)); }).join('\n');
@@ -1646,6 +1666,7 @@ function taoPromptPha2A_(r, c1, c2) {
     'LỜI GIẢI CÁCH 1 (đối chiếu): ' + b1 + '\n',
     gdpt ? gdpt + '\n' : '', mv, bh,
     'YÊU CẦU SƯ PHẠM:\n',
+    typeof luatChongSaiV1026_ === 'function' ? '0. ' + luatChongSaiV1026_(r) + '\n' : '',   // v102.6
     '1. Hook 0–3s thu hút (<12 chữ, không lộ đáp số), 7–9 cảnh liền mạch 45–55s (170–220 tiếng), không lời chào sáo rỗng.\n',
     hh ? '2. Hình học: dẫn tư duy ngược (nút thắt -> chiêu đường phụ/đổi góc -> chốt chip ket_qua_chip), chỉ rõ 1 bẫy tư duy (bay_tu_duy), ghi đủ tom_tat_gia_thiet & yeu_cau_ngan.\n'
        : '2. Nêu rõ 1 bẫy tư duy học sinh hay mắc (cảnh "bay" + bay_tu_duy); bài tiền bạc/tài chính TUYỆT ĐỐI cấm minh họa khối hộp.\n',

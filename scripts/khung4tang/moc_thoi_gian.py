@@ -11,7 +11,7 @@ DAI_TU = 22           # một từ dài hơn sẽ không vừa nửa dòng
 DAI_PHU_DE = 36
 DAI_HOOK = 40
 DAI_CTA = 18
-DAI_CHIEN_THUAT = 18
+DAI_CHIEN_THUAT = 36   # v102.6: Outro xuống 2 dòng / co 22 px -> không cắt "Tìm giá trị lớn" (trước 18)
 DAI_CONG_THUC = 56
 
 CTA_MD = "LƯU NGAY VIDEO!"
@@ -114,11 +114,61 @@ def cat_tu(x, toi_da):
         if best > 0:
             cat = cat[:best]
         for _ in range(3):
-            moi = re.sub(r"(?i)\s+(?:và|với|của|các|những|cho|là|thì|mà|để|khi|trong|từ|đến|hay|hoặc|nếu|bằng)$", "", cat).rstrip(" ,.;:·-")
+            moi = re.sub(r"(?i)\s+(?:và|với|của|các|những|cho|là|thì|mà|để|khi|trong|từ|đến|hay|hoặc|nếu|bằng|theo|tại|ở|trên|dưới)$", "", cat).rstrip(" ,.;:·-")
             if moi == cat:
                 break
             cat = moi
+        # v102.6: không treo nửa từ ghép ("Tìm giá trị lớn" <- "... lớn nhất", "Tính xác suất cố" <- "... cố định")
+        for _ in range(3):
+            sau_cat = x[len(cat):].strip().split(" ")
+            tu_sau = sau_cat[0].lower() if sau_cat and sau_cat[0] else ""
+            m_cuoi = re.search(r"(\S+)$", cat)
+            if not m_cuoi or not tu_sau:
+                break
+            cuoi = m_cuoi.group(1).lower()
+            if (cuoi, tu_sau) in _TU_GHEP_KHONG_TACH or (cuoi in _DAU_TU_GHEP and tu_sau in _DAU_TU_GHEP[cuoi]):
+                moi = cat[:m_cuoi.start()].rstrip(" ,.;:·-")
+                if not moi:
+                    break
+                cat = moi
+                continue
+            break
     return cat or tu[0]
+
+
+def cat_tron_y(x, toi_da, gian=1.5):
+    """v102.6: cắt chữ Intro / nhãn KHÔNG BAO GIỜ giữa câu ("...XÁC SUẤT TỔNG CHIA", "SÁT BỜ SÔNG, DIỆN").
+    - dài <= toi_da * gian: giữ NGUYÊN (giao diện tự co cỡ chữ / xuống 2 dòng);
+    - dài hơn: cắt ở ranh giới ý gần nhất (. ! ? ; : , – — · |) trong trần toi_da * gian, phần giữ >= 30 % trần;
+    - không có ranh giới hợp lệ: trả "" để nơi gọi dùng câu chuẩn (không treo nửa cụm)."""
+    x = re.sub(r"\s+", " ", str(x or "")).strip()
+    if not x or not toi_da:
+        return x
+    tran = int(round(toi_da * gian))
+    if len(x) <= tran:
+        return x
+    best = -1
+    # dấu . ! ? … chỉ là hết câu khi DÍNH chữ trước (" ? " là ô che số của che_so, không phải hết câu)
+    for m in re.finditer(r"(?<=\S)[.!?…](?=\s|$)|\s*[;:,·|]\s*|\s+[-–—]\s+", x):
+        if m.start() <= tran and m.start() >= 0.3 * min(len(x), tran):
+            best = m.start()
+    if best <= 0:
+        return ""
+    ra = x[:best].rstrip(" ,.;:·-–—|")
+    # câu hỏi giữ dấu "?" nếu ý cắt kết thúc bằng "?"
+    if x[best:best + 1] in "?!":
+        ra += x[best]
+    return ra
+
+
+_DAU_TU_GHEP = {
+    "lớn": {"nhất", "hơn"}, "nhỏ": {"nhất", "hơn"}, "giá": {"trị"}, "xác": {"suất"}, "diện": {"tích"}, "thể": {"tích"},
+    "cực": {"đại", "tiểu", "trị"}, "cố": {"định"}, "biến": {"cố", "thiên"}, "tổng": {"chia", "số"}, "hàm": {"số"},
+    "đạo": {"hàm"}, "trường": {"hợp"}, "tam": {"giác"}, "chu": {"vi"}, "phương": {"trình"}, "không": {"gian"},
+    "ít": {"nhất"}, "nhiều": {"nhất"}, "tối": {"đa", "thiểu", "ưu"}, "bờ": {"sông"}, "hình": {"chữ", "vuông", "tròn"},
+    "chữ": {"nhật"}, "vách": {"ngăn"}, "hàng": {"rào"}, "mảnh": {"vườn", "đất"}, "khu": {"vườn"},
+}
+_TU_GHEP_KHONG_TACH = set()
 
 
 def che_so(s, so_lo):
@@ -179,11 +229,12 @@ def moc_cau(kb, buoc, so_lo):
     phu = chu_sach(che_so(str(kb.get("phu_de_intro") or ""), so_lo))
     if "phu_de_intro" not in kb:
         phan = []
-        cd = chu_sach(kb.get("chu_de_ngan") or kb.get("chu_de") or "", 22)
+        # v102.6: chủ đề / tag Intro giữ trọn cụm ("HÀM SỐ BẬC HAI VÀ TỐI" cụt -> giữ đủ hoặc bỏ hẳn)
+        cd = cat_tron_y(chu_sach(kb.get("chu_de_ngan") or kb.get("chu_de") or ""), 22, 1.45)
         if cd:
             phan.append(cd)
         for b in buoc:
-            n = chu_sach(b.get("nhan"), 14)
+            n = cat_tron_y(chu_sach(b.get("nhan")), 14, 1.45)
             if n and not NHAN_CHUNG.match(n.lower()) and not re.search(r"\?", n):
                 phan.append(n)
         phan = _khu_trung_tag(phan)
@@ -193,14 +244,13 @@ def moc_cau(kb, buoc, so_lo):
     elif phu:
         phu = " · ".join(_khu_trung_tag(re.split(r"\s*[·•|]\s*", phu)))
     hook_du = chu_sach(che_so(str(kb.get("cau_hook") or ""), so_lo))
-    hook = cat_tu(hook_du, DAI_HOOK)
-    # v102.3: hook phải trọn câu — cắt mất > 40 % ("...XÁC SUẤT" cụt) thì dùng câu hook chuẩn theo lớp
-    if len(hook_du) > DAI_HOOK and len(hook) < 0.6 * len(hook_du):
-        hook = ""
+    # v102.6: hook phải TRỌN CÂU — giữ nguyên tới 1,5 × trần (Intro co chữ 2 dòng), dài hơn chỉ cắt ở dấu câu,
+    # không cắt được trọn ý thì dùng câu hook chuẩn theo lớp (trước đây cắt theo từ: "...XÁC SUẤT TỔNG CHIA")
+    hook = cat_tron_y(hook_du, DAI_HOOK, 1.5)
     if len(hook) < 6:
         ds = HOOK_THEO_LOP.get(lop) or HOOK_THEO_LOP[""]
         hook = ds[int(hashlib.md5(str(kb.get("id") or kb.get("de_bai") or "").encode("utf8")).hexdigest(), 16) % len(ds)]
-    cta = chu_sach(kb.get("cta"), DAI_CTA) or CTA_MD
+    cta = cat_tron_y(chu_sach(kb.get("cta")), DAI_CTA, 1.4) or CTA_MD   # v102.6: CTA trọn câu hoặc câu chuẩn
     return {"nhan_thi": nhan_thi, "tieu_de": tieu_de or "GIẢI NHANH BÀI TOÁN", "phu_de": phu, "cau_hook": hook, "cta": cta}
 
 
@@ -782,6 +832,24 @@ def kiem_ngay_dap_an(kb):
             raise ValueError("DAP_AN_NGAY: kiểm tra lại phân số gốc ở " + key)
 
 
+def lam_tron_so_hien(s, chu_so=2):
+    """v102.6: MỘT định dạng số đáp án cho màn hình / Outro / TTS: thập phân > 2 chữ số (phần nguyên khác 0) làm tròn 2 chữ số,
+    dấu phẩy tiếng Việt, bỏ 0 thừa: "416.6667" | "416,6667" | "416{,}6667" -> "416,67"; "0,0271" giữ nguyên (xác suất nhỏ)."""
+    x = str(s if s is not None else "")
+
+    def thay(m):
+        nguyen, le = m.group(1), m.group(3)
+        if m.group(2) == "." and (len(le) == 3 or m.group(4)):   # "1.000.000" = phân cách hàng nghìn, không làm tròn
+            return m.group(0)
+        if int(nguyen.lstrip("-") or "0") == 0 or len(le) <= chu_so:
+            return m.group(0)
+        v = round(float(nguyen + "." + le), chu_so)
+        ra = ("%." + str(chu_so) + "f") % v
+        ra = ra.rstrip("0").rstrip(".") if "." in ra else ra
+        return ra.replace(".", "{,}" if m.group(2) == "{,}" else ",")
+    return re.sub(r"(?<![\d.,{])(-?\d+)(\{,\}|[.,])(\d+)((?:\.\d{3})*)(?![\d])", thay, x)
+
+
 def dinh_dang_dap_an(text, kb):
     # Chỉ thêm đơn vị khi đáp án khác xác nhận hoặc đề hỏi diện tích có một đơn vị dài.
     unit = r"(?:km|cm|mm|dm|m)(?:[²³]|\^\{?[23]\}?)?"
@@ -789,12 +857,12 @@ def dinh_dang_dap_an(text, kb):
     match = re.fullmatch(r"\s*([+-]?\d+(?:[.,]\d+)?)\s*(" + unit + r")?\s*", display)
     if not match:
         return text
-    number = match[1].replace(".", ",")
+    number = lam_tron_so_hien(match[1].replace(".", ","))   # v102.6: 416,6667 -> 416,67
     suffix = match[2]
     if not suffix:
         for key in ("dap_an_hien", "dap_an_cuoi", "dap_an", "dap_an_chinh_xac"):
             other = str(kb.get(key) or "").replace(".", ",")
-            m = re.search(r"(?<![\d,])" + re.escape(number) + r"\s*(" + unit + r")(?!\w)", other)
+            m = re.search(r"(?<![\d,])(?:" + re.escape(number) + r"|" + re.escape(match[1].replace(".", ",")) + r")\s*(" + unit + r")(?!\w)", other)
             if m:
                 suffix = m[1]
                 break

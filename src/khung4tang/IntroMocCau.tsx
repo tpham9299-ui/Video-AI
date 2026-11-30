@@ -88,7 +88,8 @@ export const IntroMocCau: React.FC<{m: MocCau; t: number; G: number}> = ({m, t, 
   const coPhu = coVua(phu, 40, 1, RONG_CHU, 0.78);
   const cauHookSach = String(m.cau_hook || '').replace(/\bTHI\s+K[ÌỲ]\b/giu, (s) => (s === s.toUpperCase() ? 'THI HỌC KÌ' : 'Thi học kì'));
   const dongHook = haiDong(cauHookSach, 22);
-  const coHook = Math.min(60, coVua(dongHook.reduce((a, b) => (b.length > a.length ? b : a), ''), 60, 38, RONG_CHU, 0.66));
+  // v102.6: hook trọn câu (tới ~60 ký tự / 2 dòng) -> cho co tới 30 px thay vì cắt chữ
+  const coHook = Math.min(60, coVua(dongHook.reduce((a, b) => (b.length > a.length ? b : a), ''), 60, 30, RONG_CHU, 0.66));
 
   const aPill = lo(0, 0.25);
   const sTD = lo_lo(0.12);

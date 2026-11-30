@@ -163,8 +163,29 @@ function damBaoTomTat(tomTat: DongTomTat[] | null | undefined, baiHoc: string[] 
   return (buoc || []).slice(0, 3).map((b, idx) => {
     const th = b.the?.[0];
     const ct = th && th.loai === 'cong_thuc' ? th.dong[th.dong.length - 1] || '' : th && th.loai === 'chu' ? th.noi_dung : '';
-    return {chien_thuat: lamSachChu(b.tieu_de || b.nhan || `Bước ${idx + 1}`, 24), cong_thuc: ct};
+    // v102.6: không cắt cụt tên chiến thuật ("tính cạnh góc v..."): Outro tự xuống 2 dòng / co chữ; trần 48 ký tự theo biên từ
+    return {chien_thuat: lamSachChu(b.tieu_de || b.nhan || `Bước ${idx + 1}`, 48), cong_thuc: ct};
   });
+}
+
+// v102.6: mốc giữa bước ĐÁP ÁN (bước cuối có nhãn đáp án / kết luận, không phải "Thử lại") -> Outro tự sinh giữ đúng trạng thái
+// "Đáp án!" của người que thay vì lớp cuối "Thử lại". Bản đôi chi_so_buoc_dap_an (scripts/chuanbi.py).
+const RE_THU_LAI = /thử lại|kiểm tra lại|kiểm chứng|thử ngược/i;
+const RE_DAP_AN = /đáp án|đáp số|kết luận|chốt|kết quả/i;
+export function chiSoBuocDapAn(buoc: {nhan?: string; tieu_de?: string}[]): number {
+  const n = buoc.length;
+  if (!n) return -1;
+  const van = buoc.map((b) => `${b.nhan || ''} ${b.tieu_de || ''}`);
+  for (let j = n - 1; j >= 0; j--) if (RE_DAP_AN.test(van[j]) && !RE_THU_LAI.test(van[j])) return j;
+  return n >= 2 && RE_THU_LAI.test(van[n - 1]) ? n - 2 : n - 1;
+}
+export function mocOutroTuSinh(buoc: {t: number; nhan?: string; tieu_de?: string}[] | undefined, tCuoi: number): number | undefined {
+  const ds = [...(buoc || [])].sort((a, b) => a.t - b.t);
+  const j = chiSoBuocDapAn(ds);
+  // bước Đáp án đã là bước cuối -> giữ hành vi cũ (trạng thái cuối cùng = đáp án)
+  if (j < 0 || j === ds.length - 1) return undefined;
+  const ket = j + 1 < ds.length ? ds[j + 1].t : tCuoi;
+  return Math.max(ds[j].t + 0.5, ket - 0.4);
 }
 
 // Tuyến dựng duy nhất 100% Khung 4 tầng cho cả 4 mảng:
@@ -273,7 +294,7 @@ const NoiDung4Tang: React.FC<Props> = (props) => {
         <Sequence from={outro.batDau} durationInFrames={outro.soFrame}>
           <VaoMuot>
             {outro.loai === 'tu_tao' ? (
-              <OutroTomTat mon={laHinhHoc ? monHinhHoc : props.mon} giuHinh={batBuocMinhHoa} dapAn={props.dapAn} tomTat={tomTatChuan} canh={k.tuSinh || k.sanKhau || k.khongGian ? null : canhCuoi} sanKhau={k.tuSinh?.lop?.length ? null : k.sanKhau || null} khongGian={k.khongGian || null} tCuoi={Math.max(1, ketThuc) / fps} thuongHieu={k.thuongHieu ?? thuongHieu?.ten} cta={k.cta} tuSinh={k.tuSinh || null} theme={k.theme} />
+              <OutroTomTat mon={laHinhHoc ? monHinhHoc : props.mon} giuHinh={batBuocMinhHoa} dapAn={props.dapAn} tomTat={tomTatChuan} canh={k.tuSinh || k.sanKhau || k.khongGian ? null : canhCuoi} sanKhau={k.tuSinh?.lop?.length ? null : k.sanKhau || null} khongGian={k.khongGian || null} tCuoi={Math.max(1, ketThuc) / fps} thuongHieu={k.thuongHieu ?? thuongHieu?.ten} cta={k.cta} tuSinh={k.tuSinh || null} theme={k.theme} tTuSinh={k.tuSinh ? mocOutroTuSinh(k.buoc, Math.max(1, ketThuc) / fps) : undefined} />
             ) : <><ManKet tep={outro.tep} loai={outro.loai} /><KhoaThuongHieu viTri="outro" mon={laHinhHoc ? monHinhHoc : props.mon} /></>}
           </VaoMuot>
         </Sequence>
@@ -304,7 +325,7 @@ const NoiDungHinhPhang: React.FC<Props> = (props) => {
     const dg = props.hinhPhang?.dong_giai || [];
     if (dg.length) {
       return dg.slice(0, 3).map((tr, idx) => ({
-        chien_thuat: lamSachChu(tr.tieu_de || `Bước ${idx + 1}`, 26),
+        chien_thuat: lamSachChu(tr.tieu_de || `Bước ${idx + 1}`, 48),
         cong_thuc: tr.dong?.[tr.dong.length - 1]?.tex || '',
       }));
     }

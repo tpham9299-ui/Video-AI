@@ -28,6 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from khung4tang_v93 import cat_nhan
+from khung4tang_v93 import cat_tron_y as _v93_tron
 import khung4tang_v99 as v99_k4  # noqa: E402  (v99.1: phiên âm -> ký hiệu, chống lặp số, khóa mốc đáp án, nền theme)
 import tu_dien_doc_toan  # noqa: E402  (từ điển đọc ký hiệu Toán tiếng Việt tự nhiên cho TTS)
 
@@ -153,10 +154,8 @@ def sua_chinh_ta_tieng_viet(text):
 
 
 def _danh_van(m):
-    chu = m.group(0)
-    phay = chu.count("'")
-    ten = " ".join(TEN_CHU_CAI.get(c, c) for c in chu.replace("'", ""))
-    return " " + ten + (" phẩy" * phay) + " "
+    # v102.6: "EF" -> "e, ép" (ngắt nhẹ giữa 2 tên chữ cái nguyên âm, Edge TTS không nuốt "e")
+    return " " + tu_dien_doc_toan.danh_van_ten(m.group(0)) + " "
 
 
 # ---------- v89: PHỤ ĐỀ HIỂN THỊ SỐ & KÝ HIỆU (tách khỏi văn bản đọc TTS) ----------
@@ -373,9 +372,30 @@ def phien_am_tts(text):
     return s
 
 
+RE_BUOC_THU_LAI = re.compile(r"thử lại|kiểm tra lại|kiểm chứng|thử ngược", re.I)
+RE_BUOC_DAP_AN = re.compile(r"đáp án|đáp số|kết luận|chốt|kết quả", re.I)
+
+
+def chi_so_buoc_dap_an(ds_buoc):
+    """v102.6: chỉ số bước công bố đáp án: bước CUỐI có nhãn đáp án/kết luận và không phải bước Thử lại; không có nhãn ->
+    bước cuối, trừ khi bước cuối là Thử lại (khi đó lùi 1 bước)."""
+    n = len(ds_buoc or [])
+    if not n:
+        return 0
+    van = [(str((b or {}).get("nhan") or "") + " " + str((b or {}).get("tieu_de") or "")) if isinstance(b, dict) else "" for b in ds_buoc]
+    for j in range(n - 1, -1, -1):
+        if RE_BUOC_DAP_AN.search(van[j]) and not RE_BUOC_THU_LAI.search(van[j]):
+            return j
+    if n >= 2 and RE_BUOC_THU_LAI.search(van[-1]):
+        return n - 2
+    return n - 1
+
+
 def chuan_hoa_doc(text):
     # v102: số thập phân có số 0 sau dấu phẩy (0,0095) đọc hoàn toàn tiếng Việt; \cap giữ thành "giao" (không thành "n")
     text = re.sub(r"(?<!\w)[−-]b\s*/\s*2a\b", "trừ b trên hai a", str(text or ""), flags=re.I)
+    # v102.6: đơn vị dính sau số ("100m" -> "100 mét", không còn "một trăm mờ") + số làm tròn 2 chữ số giống màn hình
+    text = tu_dien_doc_toan.doc_don_vi_sau_so(tu_dien_doc_toan.lam_tron_so_tts(text))
     text = v99_k4.giu_ky_hieu_giao(v99_k4.doc_thap_phan_viet(text))
     s = doc_ky_hieu_ham(sua_chinh_ta_tieng_viet(doc_toan_v95(doc_toan_v96(
         tu_dien_doc_toan.doc_toan_tu_nhien(
@@ -1429,7 +1449,8 @@ def hinh_phang_chuan_props(kb, canh_props, fps, props):
         td_dg = str(dg.get("tieu_de") or f"Bước {ti + 1}").strip()
         ct_dg = str(dg["dong"][-1].get("tex") or "").strip() if dg.get("dong") else ""
         ct_dg = re.sub(r"^\\Rightarrow\s*", "", ct_dg).strip()
-        tom_tat_hp.append({"chien_thuat": td_dg[:28], "cong_thuc": ct_dg})
+        # v102.6: cắt theo BIÊN TỪ (trước đây td_dg[:28] cắt giữa chữ: "tính cạnh góc v..."), Outro tự xuống dòng / co chữ
+        tom_tat_hp.append({"chien_thuat": _v93_hp.cat_tu(td_dg, 48), "cong_thuc": ct_dg})
     if len(tom_tat_hp) < 3:
         for bh in mang_bai_hoc(kb.get("bai_hoc_rut_ra")):
             if len(tom_tat_hp) >= 3:
@@ -1571,7 +1592,7 @@ def khung_hinh_hoc_du_phong(kb, canh_props, fps, tong_toi_da=None):
     tom_tat = []
     for d in (kb.get("tom_tat_3_buoc") or []):
         if isinstance(d, dict) and str(d.get("chien_thuat") or "").strip():
-            tom_tat.append({"chien_thuat": str(d["chien_thuat"]).strip()[:28], "cong_thuc": str(d.get("cong_thuc") or "").strip()})
+            tom_tat.append({"chien_thuat": cat_nhan(str(d["chien_thuat"]).strip(), 48), "cong_thuc": str(d.get("cong_thuc") or "").strip()})
     if not tom_tat:
         for bh in mang_bai_hoc(kb.get("bai_hoc_rut_ra")):
             s_bh = str(bh or "").strip()
@@ -1583,15 +1604,16 @@ def khung_hinh_hoc_du_phong(kb, canh_props, fps, tong_toi_da=None):
                 break
             th0 = (b.get("the") or [{}])[0]
             ct = (th0.get("dong") or [""])[-1] if th0.get("loai") == "cong_thuc" else str(th0.get("noi_dung") or "")
-            tom_tat.append({"chien_thuat": cat_nhan(str(b.get("tieu_de") or f"Bước {idx + 1}"), 24), "cong_thuc": ct})
+            tom_tat.append({"chien_thuat": cat_nhan(str(b.get("tieu_de") or f"Bước {idx + 1}"), 48), "cong_thuc": ct})
 
     tieu_intro = str(kb.get("tieu_de_intro") or kb.get("tieu_de") or kb.get("chu_de_ngan") or ("Hình học không gian" if la_kg_hh else "Hình học phẳng")).strip()
     hook_intro = str(kb.get("hook") or kb.get("hook_chu") or can_tim or "Nhìn hình giải nhanh!").strip()
     moc_cau = {
         "nhan_thi": "HÌNH KHÔNG GIAN" if la_kg_hh else "HÌNH HỌC PHẲNG",
-        "tieu_de": cat_nhan(tieu_intro, 44),
+        # v102.6: Intro Hình học không cắt giữa câu (giữ trọn hoặc cắt ở dấu câu; không được thì câu chuẩn)
+        "tieu_de": _v93_tron(tieu_intro, 44, 1.25) or cat_nhan(tieu_intro, 44),
         "phu_de": f"Lớp {kb.get('lop')}" if kb.get("lop") else TEN_THUONG_HIEU,
-        "cau_hook": cat_nhan(hook_intro, 64),
+        "cau_hook": _v93_tron(hook_intro, 64, 1.0) or "Nhìn hình giải nhanh!",
         "cta": "Lưu lại ôn nhanh!",
         "giay": 3.6,
     }
@@ -2007,11 +2029,14 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
 
     dap_an = str(kb.get("dap_an_cuoi") or kb.get("dap_an") or "")
     so_dap = re.findall(r"\d+(?:[.,]\d+)?", dap_an)
+    # v102.6: bản làm tròn 2 chữ số ("416,6667" -> "416,67") cũng là đáp số (thẻ / Outro / giọng đọc dùng chung bản này)
+    so_dap += [x2 for x2 in (v99_k4.lam_tron_so_hien(x1.replace(".", ",")) for x1 in list(so_dap)) if x2 not in so_dap]
     _xx = __import__("khung4tang.kiem_tra", fromlist=["x"]).xap_xi_phan_so(dap_an)
     if _xx:   # v102.3: giọng đọc công bố bằng bản xấp xỉ "2,71 phần trăm" -> vẫn dò đúng mốc công bố
         so_dap += [_xx[2], _xx[1]]
     de_txt = str(kb.get("de_bai") or "")
-    so_lo = [x for x in so_dap if not re.search(r"(?<![\d.,])" + re.escape(x) + r"(?![\d.,])", de_txt)]
+    # v102.6: "chia hết cho 3." -> số 3 CÓ trong đề (dấu chấm hết câu không phải phần thập phân) -> không che thành "?"
+    so_lo = [x for x in so_dap if not re.search(r"(?<![\d.,])" + re.escape(x) + r"(?![\d]|[.,]\d)", de_txt)]
     cac_canh = [c for c in (kb.get("canh") or []) if isinstance(c, dict)]
     toi_uu = bool(re.search(r"lớn nhất|nhỏ nhất|tối đa|tối thiểu|ít nhất|nhiều nhất", de_txt, re.I))
     # tên hàm cho bảng biến thiên: ký hiệu đạo hàm hay gặp nhất trong lời thoại / màn hình / thẻ (V'(x), S'(r)...)
@@ -2053,6 +2078,9 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
     the_ai = v95_k4.chuan_the_cac_buoc([b.get("the") or [] for b in ds_buoc])
     khai_bao = v95_k4.dong_khai_bao(the_ai)   # dòng AI đã khai báo theo bước -> thẻ lấp chỗ không mượn thẻ của bước khác
     da_in_all = set()    # mọi dòng công thức đã in ở các bước trước (thẻ lấp chỗ không lặp lại)
+    # v102.6: bước ĐÁP ÁN = bước cuối có nhãn đáp án / kết luận, KHÔNG phải bước "Thử lại" chèn sau nó (VD261130-081208-0:
+    # "BƯỚC 6 Đáp án" trống còn thẻ "1 · ĐÁP ÁN" bị đẩy sang "BƯỚC 7 Thử lại")
+    j_dap = chi_so_buoc_dap_an(ds_buoc)
     for j, b in enumerate(ds_buoc):
         t = t_buoc[j]
         t_sau = t_buoc[j + 1] if j + 1 < nb else tong
@@ -2144,11 +2172,18 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
                 da_co.update(_chuan_dong(d) for d in x["dong"])
             the.sort(key=lambda x: x["t"])
         # bước cuối: thẻ đáp số giữ tới Outro (không còn khoảng trống giữa bước cuối và màn kết)
-        if j == nb - 1 and so_dap and not any(any(sd in json.dumps(x, ensure_ascii=False) for sd in so_dap) for x in the):
+        if j == j_dap and so_dap and not any(any(sd in json.dumps(x, ensure_ascii=False).replace("{,}", ",") for sd in so_dap) for x in the):
             the.append({"loai": "chu", "nhan": "Đáp số", "noi_dung": __import__("khung4tang.kiem_tra", fromlist=["x"]).dap_an_hien_xap_xi(v99_k4.chon_dap_an_hien(kb)), "t": round(min(tran, max(vao, the[-1]["t"] + 1.2 if the else vao)), 3)})
         if not the:
             the.append({"loai": "chu", "noi_dung": cat_nhan(str(b.get("tieu_de") or b.get("nhan") or ""), 60), "t": round(vao, 3)})
-        if j == nb - 1:
+        if j == j_dap:
+            for card in the:   # v102.6: mọi số của bước Đáp án theo MỘT định dạng làm tròn 2 chữ số (416{,}6667 -> 416{,}67)
+                if card.get("loai") == "chu" and card.get("noi_dung"):
+                    card["noi_dung"] = v99_k4.lam_tron_so_hien(str(card["noi_dung"]))
+                if card.get("loai") == "cong_thuc" and card.get("dong"):
+                    card["dong"] = [v99_k4.lam_tron_so_hien(str(x)) for x in card["dong"]]
+            # v102.6: không sinh 2 thẻ đáp số cùng giá trị (thẻ AI + thẻ "Đáp số" bổ sung + dòng đồng bộ)
+            the = __import__("khung4tang.kiem_tra", fromlist=["x"]).khu_trung_the_dap_so(the)
             for card in the:
                 if card.get("loai") == "chu" and (card.get("chot") or card.get("noi_dung") == dap_an or re.search("đáp (án|số)", str(card.get("nhan") or ""), re.I)):
                     card["noi_dung"] = v99_k4.dinh_dang_dap_an(str(card.get("noi_dung") or ""), kb)
@@ -2281,11 +2316,12 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
     # v95: thẻ chốt đáp án cuối nổi bật nhất màn hình (viền sáng, chữ lớn) + mốc chốt đáp án = lúc thẻ đó hiện
     t_dap_so = None
 
-    def _co_so(x, sd):   # số đứng riêng (không khớp "2" trong "112")
-        return re.search(r"(?<![\d.,])" + re.escape(sd) + r"(?![\d])", json.dumps(x, ensure_ascii=False)) is not None
+    def _co_so(x, sd):   # số đứng riêng (không khớp "2" trong "112"); "416{,}67" khớp "416,67"
+        return re.search(r"(?<![\d.,])" + re.escape(sd) + r"(?![\d])", json.dumps(x, ensure_ascii=False).replace("{,}", ",")) is not None
     if so_dap:
         so_chinh = max(so_dap, key=lambda v: (len(v.replace(",", "").replace(".", "")), so_dap.index(v)))   # 144 hơn 2
-        ung = [x for x in buoc[-1]["the"] if _co_so(x, so_chinh)] or [x for x in buoc[-1]["the"] if any(_co_so(x, sd) for sd in so_dap)]
+        b_dap = buoc[min(j_dap, len(buoc) - 1)]
+        ung = [x for x in b_dap["the"] if _co_so(x, so_chinh)] or [x for x in b_dap["the"] if any(_co_so(x, sd) for sd in so_dap)]
         if ung:
             ung[0]["chot"] = True
             t_dap_so = ung[0]["t"]
@@ -2301,6 +2337,11 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
             gia_tri_bien[str(dc.get("ten_ham") or "V")[:1]] = (v95_k4.so_viet(tot[1]).replace("{,}", ","), "")
     # v98: ô ghim lộ nghiệm ('x = 6,07' AI ghi sẵn) -> 'x = ?' rồi mới đổi sang đáp số đúng mốc chốt (không bao giờ lộ sớm)
     import khung4tang_v98 as v98_k4
+    if not de_ghim and v96_k4.thuc_te_ngan(kb):
+        # v102.6: Thực tế có thanh ghim đề T1 như Xác suất (dữ kiện + ô cần tìm "S_max = ?")
+        de_ghim = __import__("khung4tang.kiem_tra", fromlist=["x"]).ghim_de_thuc_te(kb)
+        if de_ghim:
+            print("v102.6: Thực tế thiếu ghim đề -> tự trích %d ô" % len(de_ghim))
     de_ghim, n_che = v98_k4.che_dap_an_ghim(de_ghim, dap_an, gia_tri_bien)
     if n_che:
         print("v98: che %d ô ghim ĐỀ lộ đáp số trước bước chốt" % n_che)
@@ -3729,6 +3770,20 @@ def main():
                 print("v102.3 T2 Xác suất: dãy ô quy tắc nhân (%d lớp, 0 API)" % _kq_qtn.get("so_lop", 0))
         except Exception as _e_qtn:   # noqa: BLE001
             print("⚠ v102.3 dãy ô quy tắc nhân lỗi:", str(_e_qtn)[:160])
+    # v102.6 (TT261130-002750-0): bài rào vườn / chia đất / sát bờ sông mà T2 là khối hộp 3D (hinh_hop / khuôn gập hộp, cắt khối)
+    # -> CẤM: thay bằng sơ đồ vườn chữ nhật 2D nhìn từ trên (kho_manh_svg.vuon_chu_nhat_bo_song, 0 API).
+    if str(kb.get("mon") or "").upper() == "THUC_TE" and not ((_k4_xs.get("tu_sinh") or {}).get("ma")):
+        try:
+            import du_phong_t2
+            _c3_v = _k4_xs.get("canh_3d_vector") if isinstance(_k4_xs.get("canh_3d_vector"), dict) else {}
+            _co_hop_3d = str(_c3_v.get("khuon") or "") in ("tam_bia_gap_hop", "mat_phang_cat_khoi") or any(
+                isinstance(d, dict) and d.get("loai") == "hinh_hop" for d in (_c3_v.get("doi_tuong") or []))
+            _sk_v = _k4_xs.get("san_khau") if isinstance(_k4_xs.get("san_khau"), dict) else {}
+            if du_phong_t2.la_de_vuon_rao(kb.get("de_bai")) and (_co_hop_3d or not (_c3_v or _sk_v)):
+                _kq_vuon = du_phong_t2.cuu_kb_t2(kb)
+                print("v102.6 T2 Thực tế: rào vườn -> sơ đồ vườn chữ nhật 2D (%s, %d lớp, 0 API)" % (_kq_vuon.get("manh"), _kq_vuon.get("so_lop", 0)))
+        except Exception as _e_vuon:   # noqa: BLE001
+            print("⚠ v102.6 sơ đồ vườn 2D lỗi:", str(_e_vuon)[:160])
     # Cổng lọc sớm (Pre-flight Gate) trước TTS / bundle / render — chỉ áp dụng Khung4Tang ngắn (THUC_TE / XAC_SUAT),
     # tự bỏ qua HINH_PHANG, HINH_KHONG_GIAN và video -10P.
     khuon_goi_y = (suy_khuon(kb) or {}).get("khuon") or ""

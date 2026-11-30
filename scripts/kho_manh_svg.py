@@ -1085,6 +1085,71 @@ def o_quy_tac_nhan(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
     return '<g data-manh="o_quy_tac_nhan">' + out + "</g>"
 
 
+def vuon_chu_nhat_bo_song(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
+    """v102.6: mảnh vườn / mảnh đất hình chữ nhật NHÌN TỪ TRÊN (2D) — bờ sông / bức tường một cạnh (không rào),
+    lưới rào 3 cạnh còn lại + vách ngăn giữa; nhãn x (cạnh vuông góc bờ) và y (cạnh song song bờ).
+    gia_tri: dict {"x": "x", "y": "100 - 3x", "vach": 1, "bo": "song|tuong|khong", "pha": 0..3} hoặc chuỗi nhãn diện tích.
+    Thay cho hop_chu_nhat_3d (khối hộp 3D sai ngữ nghĩa với bài rào vườn / chia đất)."""
+    s = float(scale or 1.0)
+    p = lambda dx, dy: _pt(x, y, dx, dy, s)
+    mc = _m(mau, "la")
+    gt = gia_tri if isinstance(gia_tri, dict) else {}
+    vach = max(0, min(3, int(gt.get("vach", 1) or 0)))
+    bo = str(gt.get("bo") or "song")
+    pha = int(gt.get("pha", 3) or 0)
+    w, h = 176.0, 104.0
+    x0, y0 = -w / 2, -h / 2 + 8
+    out = _rect(p(x0 - 4, y0 + 6), (w + 8) * s, (h + 4) * s, MAU["bong"], rx=6 * s)
+    # mặt vườn (cỏ) + luống mờ
+    out += _rect(p(x0, y0), w * s, h * s, MAU["la_toi"], MAU["la"], max(1.0, 1.4 * s), rx=4 * s, fo=0.55)
+    for k in range(1, 5):
+        yy = y0 + k * h / 5
+        out += _line(p(x0 + 8, yy), p(x0 + w - 8, yy), MAU["la"], max(0.8, 1.0 * s), dut=True, mo=0.25)
+    # bờ sông / tường: cạnh trên, KHÔNG rào
+    if bo == "tuong":
+        out += _rect(p(x0 - 6, y0 - 12), (w + 12) * s, 10 * s, MAU["cu_toi"], MAU["cu"], max(1.0, 1.4 * s))
+        nhan_bo = "Tường"
+    elif bo != "khong":
+        pts = []
+        for k in range(0, 23):
+            xx = x0 - 8 + k * (w + 16) / 22
+            pts.append(p(xx, y0 - 9 + (3.2 if k % 2 else -3.2)))
+        out += '<polyline points="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round"/>' % (
+            _pts_str(pts), MAU["nhan"], _f(max(1.6, 2.6 * s)))
+        out += _rect(p(x0 - 8, y0 - 26), (w + 16) * s, 12 * s, MAU["nhan_toi"], fo=0.55)
+        nhan_bo = "Bờ sông"
+    else:
+        nhan_bo = ""
+    # lưới rào 3 cạnh (trái, phải, dưới) + vách ngăn: nét đậm màu nhấn, sáng dần theo pha
+    mo_rao = 0.55 if pha <= 0 else 1.0
+    rao = [((x0, y0), (x0, y0 + h)), ((x0 + w, y0), (x0 + w, y0 + h)), ((x0, y0 + h), (x0 + w, y0 + h))]
+    if bo == "khong":
+        rao.append(((x0, y0), (x0 + w, y0)))
+    for a, b in rao:
+        out += _line(p(*a), p(*b), MAU["ket"], max(2.2, 3.4 * s), mo=mo_rao)
+    for k in range(1, vach + 1):
+        xv = x0 + k * w / (vach + 1)
+        out += _line(p(xv, y0), p(xv, y0 + h), MAU["ket"], max(1.8, 2.8 * s), dut=pha < 2, mo=mo_rao)
+    # cọc rào nhỏ
+    for xx in (x0, x0 + w):
+        for k in range(0, 4):
+            out += _circle(p(xx, y0 + k * h / 3), 2.2 * s, MAU["ket"])
+    # nhãn kích thước
+    nx = str(gt.get("x") or "x")
+    ny = str(gt.get("y") or "y")
+    out += _pill(x + (x0 - 22) * s, y + (y0 + h / 2) * s, nx, s * 0.82, vien="ket", mau_chu="ket", toi_da=10)
+    out += _pill(x, y + (y0 + h + 22) * s, ny, s * 0.82, vien="ket", mau_chu="ket", toi_da=16)
+    if nhan_bo:
+        out += _pill(x, y + (y0 - 40) * s, nhan_bo, s * 0.78, vien="nhan", mau_chu="nhan", toi_da=10)
+    if isinstance(gia_tri, str) and gia_tri.strip():
+        out += _pill(x, y + (y0 + h / 2) * s, gia_tri.strip(), s * 0.86, vien=mau or "la", toi_da=16)
+    elif gt.get("s"):
+        out += _pill(x, y + (y0 + h / 2) * s, str(gt["s"]), s * 0.86, vien=mau or "la", toi_da=16)
+    if nhan:
+        out += _pill(x, y + (y0 + h + 52) * s, nhan, s, vien=mau or "nhan")
+    return '<g data-manh="vuon_chu_nhat_bo_song">' + out + "</g>"
+
+
 # ==============================================================================
 # DANH MỤC 16 MẢNH GHÉP (EXPORT AN TOÀN CHO SANDBOX & KIỂM THỬ)
 # ==============================================================================
@@ -1131,7 +1196,9 @@ KHO_MANH = {
     # v102.3: mảnh mở rộng (không tính vào 16 mảnh gốc)
     "tru_trai_phang": tru_trai_phang,
     "o_quy_tac_nhan": o_quy_tac_nhan,
+    # v102.6: vườn chữ nhật nhìn từ trên (rào vườn / chia đất / sát bờ sông) — thay khối hộp 3D sai ngữ nghĩa
+    "vuon_chu_nhat_bo_song": vuon_chu_nhat_bo_song,
 }
 
 # v102.3: mảnh mở rộng — trải phẳng khối (trụ / nón / hộp) & dãy ô quy tắc nhân (bốc thẻ, ngày sinh)
-MANH_MO_RONG = ("tru_trai_phang", "o_quy_tac_nhan")
+MANH_MO_RONG = ("tru_trai_phang", "o_quy_tac_nhan", "vuon_chu_nhat_bo_song")

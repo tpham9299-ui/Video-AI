@@ -163,7 +163,7 @@ def so_lo_dap_an(kb):
     de = str(kb.get("de_bai") or "")
     ra = []
     for x in re.findall(r"\d+(?:[.,]\d+)?", da.replace("{,}", ",")):
-        if (len(x) >= 2 or "," in x) and not re.search(r"(?<![\d.,])" + re.escape(x) + r"(?![\d.,])", de) and x not in ra:
+        if (len(x) >= 2 or "," in x) and not re.search(r"(?<![\d.,])" + re.escape(x) + r"(?![\d]|[.,]\d)", de) and x not in ra:
             ra.append(x)
     xx = xap_xi_phan_so(da)
     if xx:
@@ -246,8 +246,11 @@ def bo_sung_the_tinh_toan(kb):
     if not buoc or not so or not chot or not da or re.search(r"/|\\", da):
         return []
     lhs_c, rhs_c = _tach_ve(chot)
-    if not lhs_c:
-        return []
+    if not lhs_c or re.search(r"đáp\s*(?:số|án)", lhs_c, re.I):
+        # v102.6: thẻ chốt "Đáp số: 416,67" (không vế trái) -> "S_{\max} = 416{,}67" (tên hàm đã khai báo + chiều tối ưu)
+        lhs_c, rhs_c = _ve_trai_tu_ham(kb, chot, da)
+        if not lhs_c:
+            return []
     ds_tinh = [j for j, b in enumerate(buoc) if _vai_tro(b, j, n) == "tinh_toan"]
     if not ds_tinh:
         return []
@@ -269,7 +272,13 @@ def bo_sung_the_tinh_toan(kb):
             thay = d
             break
     if not thay:
-        return []
+        # v102.6 (TT261130-002750-0: bước Tính toán chỉ có "x = 50/3"): dựng "S_max = <hàm thay số> = kết quả" từ dòng hàm
+        # đã khai báo ("S(x) = x(100 - 3x)") + dòng nghiệm "x = ..." của bước Tính toán
+        dong_tt = thay_so_cuc_tri(kb, lhs_c, rhs_c, dong_bt)
+        if not dong_tt:
+            return []
+        bt.setdefault("the", []).append({"loai": "cong_thuc", "dong": [dong_tt]})
+        return ["bước '%s': thêm thẻ thay số cực trị" % (bt.get("nhan") or bt.get("tieu_de"))]
     giua = [p.strip() for p in re.split(r"(?<![<>!\\])=(?!=)", thay)][1:]
     giua = [p for p in giua if p and not _co_so(p, so)]
     if not giua:
@@ -284,6 +293,94 @@ def bo_sung_the_tinh_toan(kb):
         if loi and not _co_so(loi, so):
             kb["canh"][ic]["loi_thoai"] = re.sub(r"[.!…]*$", "", loi) + ", tức là " + da + "."
     return ["bước '%s': thêm thẻ thay số = kết quả" % (bt.get("nhan") or bt.get("tieu_de"))]
+
+
+_RE_HAM = re.compile(r"^\s*([A-Za-z])(?:_\{?[^{}=]*\}?)?\s*\(\s*([a-z])\s*\)\s*=\s*(.+)$")
+_RE_NGHIEM = re.compile(r"^\s*([a-z])\s*=\s*([^=]+?)\s*$")
+
+
+def _ve_trai_tu_ham(kb, chot, da):
+    k4 = kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {}
+    for b in k4.get("buoc") or []:
+        for th in (b or {}).get("the") or []:
+            for d in (th or {}).get("dong") or [] if isinstance(th, dict) else []:
+                m = _RE_HAM.match(str(d).split(";")[0])
+                if m:
+                    lon = not re.search(r"nhỏ nhất|tối thiểu|ít nhất|tiết kiệm", str(kb.get("de_bai") or ""), re.I)
+                    so = re.findall(r"\d+(?:\{,\}\d+|[.,]\d+)?", str(chot or "")) or [str(da)]
+                    try:
+                        from .moc_thoi_gian import lam_tron_so_hien as _lt
+                    except Exception:   # noqa: BLE001
+                        _lt = lambda x: x   # noqa: E731
+                    return "%s_{\\%s}" % (m.group(1), "max" if lon else "min"), _lt(so[-1].replace("{,}", ",").replace(".", ","))
+    return None, None
+
+
+def thay_so_cuc_tri(kb, lhs_c, rhs_c, dong_bt):
+    """'S(x) = x(100 - 3x)' + 'x = \\dfrac{50}{3}' -> 'S_{\\max} = \\left(\\dfrac{50}{3}\\right)(100 - 3 \\cdot \\left(\\dfrac{50}{3}\\right)) = 416{,}67'."""
+    goc = _goc_bien(lhs_c)
+    if not goc:
+        return None
+    nguon = []
+    k4 = kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {}
+    for b in k4.get("buoc") or []:
+        for th in (b or {}).get("the") or []:
+            if isinstance(th, dict):
+                nguon += [str(d) for d in (th.get("dong") or [])]
+    for c in kb.get("canh") or []:
+        if isinstance(c, dict):
+            nguon += [x for x in (c.get("noi_dung_man_hinh") or []) if isinstance(x, str)]
+    ham = None
+    for d in nguon:
+        m = _RE_HAM.match(d.split(";")[0])
+        if m and m.group(1) == goc and re.search(r"(?<![A-Za-z\\])" + m.group(2) + r"(?![A-Za-z])", m.group(3)):
+            bt = re.split(r"(?<![<>!\\])=(?!=)", m.group(3))[0].strip()
+            if bt and not re.fullmatch(r"[\d\s.,{}]+", bt):
+                ham = (m.group(2), bt)
+                break
+    if not ham:
+        return None
+    bien, bieu_thuc = ham
+    gia_tri = None
+    for d in dong_bt:
+        m = _RE_NGHIEM.match(str(d))
+        if m and m.group(1) == bien and re.search(r"\d", m.group(2)):
+            gia_tri = m.group(2).strip()
+    if not gia_tri:
+        return None
+    gt = gia_tri if re.fullmatch(r"\d+(?:[.,]\d+)?", gia_tri) else "\\left(" + gia_tri + "\\right)"
+    the_so = re.sub(r"(?<=[\d)}])\s*(?=" + bien + r"(?![A-Za-z]))", r" \\cdot ", bieu_thuc)
+    the_so = re.sub(r"(?<![A-Za-z\\])" + bien + r"(?![A-Za-z])", lambda _m: gt, the_so)
+    return "%s = %s = %s" % (lhs_c, the_so, rhs_c)
+
+
+def ghim_de_thuc_te(kb):
+    """v102.6: nhánh Thực tế thiếu thanh ghim đề T1 (Xác suất luôn có) -> trích tối đa 2 dữ kiện "số + đơn vị" của đề và ô
+    cần tìm "S_{\\max} = ?" (ô "= ?" tự mở đúng mốc công bố qua de_ghim_doi)."""
+    de = str(kb.get("de_bai") or "")
+    ra = []
+    don_vi = r"(m²|m2|m³|cm²|cm|km|mm|m|kg|lít|triệu đồng|nghìn đồng|đồng|%)"
+    for m in re.finditer(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*" + don_vi + r"(?![A-Za-zÀ-ỹ²³])(?:\s+([a-zà-ỹ]+))?", de):
+        so, dv, sau = m.group(1), m.group(2).replace("m2", "m²"), m.group(3) or ""
+        nhan_sau = sau if re.fullmatch(r"lưới|rào|dây|tôn|gỗ|thép|ống|vải|gạch", sau) else ""
+        nhan = "\\text{%s %s%s}" % (so, dv, (" " + nhan_sau) if nhan_sau else "")
+        if nhan not in [x["nhan"] for x in ra]:
+            ra.append({"id": "d%d" % len(ra), "nhan": nhan})
+        if len(ra) >= 2:
+            break
+    lon = not re.search(r"nhỏ nhất|tối thiểu|ít nhất|tiết kiệm", de, re.I)
+    chot = _the_chot(kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {})
+    lhs = _tach_ve(chot)[0] if chot else None
+    if not lhs:
+        if re.search(r"diện tích", de, re.I):
+            lhs = "S_{\\max}" if lon else "S_{\\min}"
+        elif re.search(r"thể tích", de, re.I):
+            lhs = "V_{\\max}" if lon else "V_{\\min}"
+        elif re.search(r"chi phí|tiền", de, re.I):
+            lhs = "C_{\\max}" if lon else "C_{\\min}"
+    if lhs:
+        ra.append({"id": "tim", "nhan": "%s = ?" % lhs})
+    return ra if len(ra) >= 2 else []
 
 
 def sua_bien_o_ghim(kb):
@@ -372,12 +469,111 @@ def gon_xap_xi_cho_hep(tex):
     return re.sub(r"\s{2,}", " ", _RE_PS_KHONG_LO_.sub(thay, tex)).strip()
 
 
+_DV_DINH = r"(km²|cm²|m²|m³|cm³|km|cm|mm|dm|m)(?![A-Za-zÀ-ỹ0-9²³/])"
+
+
+def _so_the(th):
+    goc = " ".join(str(d) for d in (th.get("dong") or [])) if th.get("loai") == "cong_thuc" else str(th.get("noi_dung") or "")
+    ra = []
+    for x in re.findall(r"\d+(?:\{,\}\d+|[.,]\d+)?", goc):
+        try:
+            ra.append(str(round(float(x.replace("{,}", ".").replace(",", ".")), 2)))
+        except ValueError:
+            ra.append(x)
+    return ra
+
+
+def _la_the_dap_so(th):
+    dau = (th.get("dong") or [""])[0] if th.get("loai") == "cong_thuc" else str(th.get("noi_dung") or "")
+    return bool(th.get("chot")) or bool(re.search(r"đáp\s*(?:số|án)|kết\s*luận", str(th.get("nhan") or "") + " " + str(dau), re.I))
+
+
+def khu_trung_the_dap_so(the):
+    """v102.6 (bản đôi trungGiaTriDapSo ở TangTheGiai.tsx): trong MỘT bước, thẻ đáp số cùng giá trị (làm tròn 2 chữ số) chỉ giữ 1 —
+    ưu tiên thẻ chot, rồi thẻ công thức; mốc hiện lấy sớm nhất. "Đáp số: 416,6667" + "Đáp số / 416,67 m²" -> 1 thẻ."""
+    ra = []
+    for th in the or []:
+        if not isinstance(th, dict):
+            ra.append(th)
+            continue
+        so = _so_the(th)
+        trung = None
+        if so and len(so) <= 2:
+            for i, cu in enumerate(ra):
+                if isinstance(cu, dict) and (_la_the_dap_so(th) or _la_the_dap_so(cu)):
+                    so_cu = _so_the(cu)
+                    if so_cu and len(so_cu) <= 2 and so_cu[-1] == so[-1]:
+                        trung = i
+                        break
+        if trung is None:
+            ra.append(th)
+            continue
+        cu = ra[trung]
+        diem = lambda x: (100 if x.get("chot") else 0) + (10 if x.get("loai") == "cong_thuc" else 0)   # noqa: E731
+        giu = th if diem(th) > diem(cu) else cu
+        t_som = min([x for x in (cu.get("t"), th.get("t")) if isinstance(x, (int, float))], default=None)
+        giu = dict(giu)
+        if t_som is not None and not giu.get("chot"):
+            giu["t"] = t_som
+        ra[trung] = giu
+    return ra
+
+
+def lam_tron_dap_so_kb(kb):
+    """v102.6 (TT261130-002750-0: "416,6667" ở thẻ, "416,67" ở Outro, giọng đọc "416,6667"): MỘT định dạng đáp số — mọi chỗ ghi
+    đúng con số đáp án thô (> 2 chữ số thập phân, phần nguyên khác 0) trong lời thoại / màn hình / thẻ / tóm tắt đổi sang bản
+    làm tròn 2 chữ số dấu phẩy ("416,67"); lời thoại tách đơn vị dính số ("416,67m²" -> "416,67 m²"). Không đụng đề bài và các
+    trường đáp án gốc (BP1 vẫn đối chiếu được)."""
+    from .moc_thoi_gian import lam_tron_so_hien
+    da = " ".join(str(kb.get(k) or "") for k in ("dap_an_cuoi", "dap_an", "dap_an_hien"))
+    tho = []
+    for m in re.finditer(r"(?<![\d.,{])(\d+)(?:\{,\}|[.,])(\d{3,})(?![\d])", da.replace("{,}", ",")):
+        if int(m.group(1)) and not (m.group(0)[len(m.group(1))] == "." and len(m.group(2)) == 3):
+            tho.append((m.group(1), m.group(2)))
+    if not tho:
+        return []
+    sua = [0]
+
+    def doi(s, la_loi=False):
+        x = s
+        for nguyen, le in tho:
+            gon = lam_tron_so_hien(nguyen + "," + le)
+            x = re.sub(r"(?<![\d.,{])" + nguyen + r"(\{,\}|[.,])" + le + r"(?![\d])",
+                       lambda mm: gon.replace(",", "{,}") if mm.group(1) == "{,}" else gon, x)
+        if la_loi:
+            x = re.sub(r"(\d)(?=" + _DV_DINH + ")", r"\1 ", x)
+        if x != s:
+            sua[0] += 1
+        return x
+
+    def duyet(o, khoa=""):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k in ("de_bai", "de_goc", "dap_an", "dap_an_cuoi", "dap_an_chinh_xac", "dap_an_tex", "id", "ma"):
+                    continue
+                if isinstance(v, str):
+                    o[k] = doi(v, la_loi=(k == "loi_thoai"))
+                else:
+                    duyet(v, k)
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                if isinstance(v, str):
+                    o[i] = doi(v)
+                else:
+                    duyet(v, khoa)
+    for k in ("canh", "khung4tang", "tom_tat_3_buoc", "hinh_phang_chuan", "hinh_khong_gian"):
+        if k in kb:
+            duyet(kb[k], k)
+    return ["làm tròn đáp số %s -> %s ở %d chỗ" % (",".join(a + "," + b for a, b in tho),
+                                                     ",".join(lam_tron_so_hien(a + "," + b) for a, b in tho), sua[0])] if sua[0] else []
+
+
 def chuan_hoa_su_pham_kb(kb):
     """Gói 4 bước v102.3 (thứ tự cố định). Trả danh sách sửa để in nhật ký."""
     if not isinstance(kb, dict):
         return []
     ra = []
-    for f in (sua_bien_o_ghim, bo_sung_xap_xi_dap_an, chan_lo_dap_an_som, bo_sung_the_tinh_toan):
+    for f in (lam_tron_dap_so_kb, sua_bien_o_ghim, bo_sung_xap_xi_dap_an, chan_lo_dap_an_som, bo_sung_the_tinh_toan):
         try:
             ra += f(kb)
         except Exception as e:   # không bao giờ chặn tuyến dựng
@@ -549,7 +745,12 @@ def dong_bo_dap_so_canh_dap_an(kb):
         num_val = float(dap_norm)
     except ValueError:
         return False
-    so_tex = dap_norm.replace(".", "{,}")
+    # v102.6: một định dạng làm tròn duy nhất (416,6667 -> 416,67) cho màn hình / Outro / TTS
+    try:
+        from .moc_thoi_gian import lam_tron_so_hien as _lam_tron
+    except Exception:   # noqa: BLE001
+        _lam_tron = lambda x: x   # noqa: E731
+    so_tex = _lam_tron(dap_norm.replace(".", ",")).replace(",", "{,}")
     hien = str(kb.get("dap_an_hien") or "").strip()
     if hien and _chua_dap_so_chinh_xac(hien, num_val) and len(hien) <= 40:
         dong_bo_sung = "\\text{%s}" % re.sub(r"[{}\\]", "", hien)
@@ -580,8 +781,15 @@ def dong_bo_dap_so_canh_dap_an(kb):
                         b_chon = b
                 except (TypeError, ValueError):
                     pass
-        if b_chon is None and isinstance(k4["buoc"][-1], dict):
-            b_chon = k4["buoc"][-1]
+        if b_chon is None:
+            # v102.6: bước cuối là "Thử lại" (chèn sau Đáp án) -> thẻ đáp số thuộc bước Đáp án đứng trước nó
+            ds_b = [b for b in k4["buoc"] if isinstance(b, dict)]
+            van = [str(b.get("nhan") or "") + " " + str(b.get("tieu_de") or "") for b in ds_b]
+            j_d = next((j for j in range(len(ds_b) - 1, -1, -1) if re.search(r"đáp án|đáp số|kết luận|chốt|kết quả", van[j], re.I)
+                        and not re.search(r"thử lại|kiểm tra lại|kiểm chứng|thử ngược", van[j], re.I)), None)
+            if j_d is None and ds_b:
+                j_d = len(ds_b) - 2 if len(ds_b) >= 2 and re.search(r"thử lại|kiểm tra lại|kiểm chứng|thử ngược", van[-1], re.I) else len(ds_b) - 1
+            b_chon = ds_b[j_d] if j_d is not None else None
         if isinstance(b_chon, dict):
             the = b_chon.get("the")
             if not isinstance(the, list):
