@@ -69,6 +69,18 @@ export function mocVaoLop(l: LopTuSinh, ds: LopTuSinh[], fps = 30): number {
   const coTruoc = ds.some((x) => x.nhom === l.nhom && x.t < l.t);
   return coTruoc ? l.t + KHUNG_RA_NHOM / Math.max(1, fps) : l.t;
 }
+// v102.7: lớp THAY lớp trước cùng `nhom` (sân khấu trọn khung) mà dùng 've' (quét trái -> phải 1,1 s) -> lớp cũ đã tắt nên
+// các khung đầu bước chỉ còn dải mép trái (người que + mô hình biến mất, sót mảnh pill "C" cụt). Lớp thay thế luôn hiện trọn
+// ngay từ khung đầu: 've' -> 'no' (nở + hiện). Lớp đầu tiên của nhóm / lớp không nhóm vẫn được quét như cũ.
+export function hieuUngThucTe(l: LopTuSinh, ds: LopTuSinh[]): LopTuSinh['hieu_ung'] {
+  if (l.hieu_ung !== 've' || !l.nhom) return l.hieu_ung;
+  return ds.some((x) => x !== l && x.nhom === l.nhom && x.t < l.t) ? 'no' : 've';
+}
+
+export function laThayThe(l: LopTuSinh, ds: LopTuSinh[]): boolean {
+  return !!l.nhom && ds.some((x) => x !== l && x.nhom === l.nhom && x.t < l.t);
+}
+
 export type TuSinhVao = {chiLopKichBan?: boolean; viewBox?: string; lop: LopTuSinh[]; mo_ta?: string; de_bai?: string; buoc?: {t: number; text: string}[]};
 
 const W = 800, H = 540;
@@ -443,7 +455,13 @@ function chuanNhanSvg(svg: string): string {
 }
 
 export const SanKhauTuSinh: React.FC<{ts: TuSinhVao; t: number; fps: number; rong: number; cao: number; xung?: number; heSoPhong?: number}> = ({ts, t, fps, rong, cao, xung = -1, heSoPhong = 1}) => {
-  const lop = React.useMemo(() => (ts.lop || []).map(l => ({...l, svg: chuanNhanSvg(l.svg)})), [ts.lop]);
+  const lop = React.useMemo(() => {
+    const ds = (ts.lop || []).map(l => ({...l, svg: chuanNhanSvg(l.svg)}));
+    return ds.map((l) => ({...l, hieu_ung: hieuUngThucTe(l, ds)}));
+  }, [ts.lop]);
+  // v102.7: id clipPath riêng cho TỪNG phiên bản sân khấu (T2 + Outro cùng dựng một bộ lớp -> trùng id làm url(#...) trỏ nhầm
+  // clipPath của phiên bản kia, lớp bị cắt còn dải mép trái)
+  const idGoc = 'ts' + React.useId().replace(/[^A-Za-z0-9]/g, '');
   const coLopHopLe = React.useMemo(() => lop.some((l) => Boolean(l.svg && l.svg.trim())), [lop]);
   const daHien = lop.filter((l) => mocVaoLop(l, lop, fps) <= t);
   const moiNhat = daHien.length ? daHien[daHien.length - 1].id : '';
@@ -465,7 +483,7 @@ export const SanKhauTuSinh: React.FC<{ts: TuSinhVao; t: number; fps: number; ron
           {lop.map((l) => {
             const tVao = mocVaoLop(l, lop, fps);
             return (
-              <clipPath key={l.id} id={`ts-quet-${l.id}`}>
+              <clipPath key={l.id} id={`${idGoc}-quet-${l.id}`}>
                 <rect x={-10} y={-10} width={(W + 20) * trangThaiLop({...l, t: tVao}, t, fps, l.id === moiNhat).quet} height={H + 20} />
               </clipPath>
             );
@@ -473,7 +491,10 @@ export const SanKhauTuSinh: React.FC<{ts: TuSinhVao; t: number; fps: number; ron
         </defs>
         {lop.map((l) => {
           const tVao = mocVaoLop(l, lop, fps);
-          const s = trangThaiLop({...l, t: tVao}, t, fps, l.id === moiNhat);
+          const s0 = trangThaiLop({...l, t: tVao}, t, fps, l.id === moiNhat);
+          // v102.7: lớp THAY lớp trước cùng nhóm hiện trọn trong 3 khung ngay sau khi lớp cũ tắt hẳn (vẫn không đè chữ);
+          // trước đây lò xo mất ~8 khung cộng 5 khung chờ -> ~0,45 s đầu mỗi bước T2 gần trống
+          const s = laThayThe(l, lop) && t >= tVao ? {...s0, hien: Math.min(1, ((t - tVao) * fps + 1) / 3) * (l.id === moiNhat ? 1 : 0.82), dy: 0} : s0;
           const thay = heSoThay(l, lop, t, fps);
           if (s.hien * thay <= 0.001) return null;
           // v99.10: lớp cũ dịu thêm (0,72 / 0,5 khi giảng mặt phẳng), lớp đang giảng giữ nguyên; nét đứt / khuất nhạt hơn nét liền
@@ -481,7 +502,7 @@ export const SanKhauTuSinh: React.FC<{ts: TuSinhVao; t: number; fps: number; ron
           const dangDe = t < (l.hienDeDen ?? 0) && thay >= 0.99;
           const dim = cu ? (mp ? 0.5 : 0.72) : 1;
           return (
-            <g key={l.id} data-lop={l.id} className={(cu ? 'ts-cu' : 'ts-moi') + (t < (l.tNhan ?? 0) ? ' ts-de-som' : '')} opacity={dangDe ? 1 : s.hien * thay * dim} clipPath={s.quet < 1 ? `url(#ts-quet-${l.id})` : undefined}
+            <g key={l.id} data-lop={l.id} className={(cu ? 'ts-cu' : 'ts-moi') + (t < (l.tNhan ?? 0) ? ' ts-de-som' : '')} opacity={dangDe ? 1 : s.hien * thay * dim} clipPath={s.quet < 1 ? `url(#${idGoc}-quet-${l.id})` : undefined}
               style={{transformBox: 'view-box', transformOrigin: '400px 270px', scale: String(s.s), translate: `0px ${s.dy}px`,
                 filter: s.sang > 0.01 ? `brightness(${1 + 0.32 * s.sang})` : undefined}}>
               <g dangerouslySetInnerHTML={{__html: l.svg.replace(/<text(?=\s|>)/g, '<text data-va-cham="svg_text"')}} />

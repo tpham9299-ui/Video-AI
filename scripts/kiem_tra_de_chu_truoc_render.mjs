@@ -85,6 +85,24 @@ export function soiDomPhu(dom, {frame = 0, canh = '', thucTe = false, boCuc = ''
   if (thucTe && dom.coVungT2 && dom.hinhT2 === false && /^(Bước |Nội dung)/.test(String(canh))) {
     them('t2_trong', 'Tang2', 'Không thấy hình minh họa hợp lệ trong vùng sân khấu T2');
   }
+  // v102.7: khung chuyển bước (ngay sau mốc bước) — T2 trống hoặc chỉ còn dải mép (lớp quét 've' / clipPath trùng id)
+  if (thucTe && dom.coVungT2 && /^Chuyển bước/.test(String(canh))) {
+    if (dom.hinhT2 === false) them('t2_trong', 'Tang2', 'T2 trống ở khung chuyển bước (sân khấu biến mất sau Intro)');
+    else if (Number(dom.t2PhuNgang) < 0.3) {
+      them('t2_trong', 'Tang2', 'T2 vỡ: hình chỉ phủ ' + Math.round(Number(dom.t2PhuNgang) * 100) + '% bề ngang (dải mép trái, pill bị cắt)');
+    }
+  }
+  // v102.7: Hình học — đỉnh / nhãn dưới cùng của hình không được chạm badge BƯỚC 0x / KẾT LUẬN
+  if (dom.hinhHoc && Number(dom.hhDayHinh) > 0 && Number(dom.hhDinhBadge) > 0 && Number(dom.hhDayHinh) > Number(dom.hhDinhBadge) - 12) {
+    them('DE_CHU', 'HINH_DE_NHAN_BUOC', 'Đáy hình T2 (' + Math.round(dom.hhDayHinh) + ' px) chạm badge BƯỚC của T3 (' + Math.round(dom.hhDinhBadge) + ' px)');
+  }
+  // v102.7: Outro Hình học — 3 thẻ tóm tắt tách hẳn khỏi hình (đường tròn / đa giác còn hiện)
+  if (dom.hinhHoc && dom.outroHien && (dom.hopOutroHH || []).length && (dom.hopHinhHH || []).length) {
+    const cham = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 6 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 6;
+    if (dom.hopOutroHH.some((o) => dom.hopHinhHH.some((h) => cham(o, h)))) {
+      them('DE_CHU', 'OUTRO_DE_HINH', 'Thẻ tóm tắt Outro Hình học chồng lên hình T2');
+    }
+  }
   return loi;
 }
 
@@ -123,9 +141,13 @@ export function chonFrame(p, comp) {
   if (coChuyen) them(lech + bat + 8, 'Chuyển Intro → Bước 1');
   const n = Math.min(coChuyen ? 2 : 3, buoc.length);
   const dsBuoc = coChuyen && buoc.length >= 3 ? buoc.slice(1) : buoc;   // bước 1 đã có khung chuyển gần đầu
+  // v102.7: Khung 4 tầng ngắn — khung bước đầu tiên đo ngay SAU mốc bước (+6 khung, "Chuyển bước"): nơi lớp quét 've' từng làm T2
+  // chỉ còn dải mép trái (mảnh pill "C" cụt). Giữ nguyên ngân sách 4–6 khung (thay khung giữa bước, không thêm).
+  const doChuyenBuoc = p.boCuc === '4tang' && !k4?.khongGian;
   for (let i = 0; i < n; i++) {
     const b = dsBuoc[Math.round(i * (dsBuoc.length - 1) / Math.max(1, n - 1))];
-    them(lech + giua(b.a, b.b), b.ten);
+    if (doChuyenBuoc && i === 0 && b.a + 6 < b.b && b.a > bat) them(lech + b.a + 6, 'Chuyển bước · ' + b.ten);
+    else them(lech + giua(b.a, b.b), b.ten);
   }
   if (n < 2 && chot > bat + 3) {
     for (const tiLe of [1 / 3, 2 / 3]) {
@@ -252,6 +274,29 @@ async function doHopVaDomTrongTrang(opts) {
     });
     hinhT2 = coSvg || coMedia;
   }
+  // v102.7: độ phủ NGANG của hình T2 (hộp bao các nét nhìn thấy / bề rộng T2). Lỗi lớp quét 've' chỉ còn dải mép trái
+  // (mảnh pill "C" cụt) -> độ phủ rất nhỏ dù vẫn "có hình".
+  let t2PhuNgang = 1;
+  if (opts?.kiemT2 && coVungT2) {
+    const rT2 = tang.getBoundingClientRect();
+    let x0 = Infinity, x1 = -Infinity;
+    for (const el of tang.querySelectorAll('svg path, svg polygon, svg polyline, svg line, svg circle, svg ellipse, svg rect, svg text')) {
+      if (el.closest('defs,clipPath,mask,.katex,[data-xung-t2]') || doMo(el) < 0.2) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width + r.height < 6) continue;
+      // phần bị clipPath cắt không hiện: lấy giao với hộp clip của tổ tiên gần nhất có clip-path
+      const clip = el.closest('[clip-path]');
+      let a = r.left, b = r.right;
+      if (clip) {
+        const id = (clip.getAttribute('clip-path') || '').match(/#([^)]+)/)?.[1];
+        const rc = id && document.getElementById(id)?.querySelector('rect')?.getBoundingClientRect();
+        if (rc) { a = Math.max(a, rc.left); b = Math.min(b, rc.right); }
+      }
+      if (b - a < 2) continue;
+      x0 = Math.min(x0, a); x1 = Math.max(x1, b);
+    }
+    t2PhuNgang = x1 > x0 ? (x1 - x0) / Math.max(1, rT2.width) : 0;
+  }
 
   let shape = '';
   if (opts?.doXacSuat && tang) {
@@ -277,7 +322,31 @@ async function doHopVaDomTrongTrang(opts) {
   const soTheT3 = [...document.querySelectorAll('[data-khung-hinh-hoc] [data-vung="t3"] [data-the-giai], [data-lop-t3]')]
     .filter((el) => doMo(el) > 0.15).length;
   const outroHien = [...document.querySelectorAll('[data-vung="outro"]')].some((el) => doMo(el) > 0.5);
-  return {hop, dom: {texTho, katexLoi, coVungT2, hinhT2, shape, kenhCu, tranIntro, hinhHoc, soTheT3, outroHien}};
+  // v102.7: Hình học — đáy hình T2 (nét SVG + nhãn đỉnh) phải cách badge "BƯỚC 0x / KẾT LUẬN" của T3 >= 12 px
+  let hhDayHinh = 0, hhDinhBadge = 0;
+  const hopOutroHH = [], hopHinhHH = [];
+  if (hinhHoc) {
+    const t2hh = document.querySelector('[data-khung-hinh-hoc] [data-vung="t2"]');
+    if (t2hh && doMo(t2hh) > 0.15) {
+      // chỉ CHẤM ĐỈNH (circle nhỏ) + NHÃN chữ: đúng thứ có thể đè badge (nét lưới phối cảnh / quầng nền tràn T2 không tính)
+      for (const el of t2hh.querySelectorAll('[data-vung-ve-hh] svg circle, [data-vung-ve-hh] svg text, [data-va-cham="nhan_dinh_t2"]')) {
+        if (el.closest('defs,clipPath,mask') || doMo(el) < 0.2) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width + r.height < 4 || (el.tagName === 'circle' && r.width > 40)) continue;
+        hhDayHinh = Math.max(hhDayHinh, r.bottom);
+        hopHinhHH.push([r.left, r.top, r.right, r.bottom]);
+      }
+    }
+    const badge = [...document.querySelectorAll('[data-va-cham="badge_buoc_t3"]')].filter((el) => doMo(el) > 0.15);
+    if (badge.length) hhDinhBadge = Math.min(...badge.map((el) => el.getBoundingClientRect().top));
+    for (const el of document.querySelectorAll('[data-va-cham="outro_tom_tat"]')) {
+      if (doMo(el) < 0.3) continue;
+      const r = el.getBoundingClientRect();
+      hopOutroHH.push([r.left, r.top, r.right, r.bottom]);
+    }
+  }
+  return {hop, dom: {texTho, katexLoi, coVungT2, hinhT2, t2PhuNgang, shape, kenhCu, tranIntro, hinhHoc, soTheT3, outroHien,
+    hhDayHinh, hhDinhBadge, hopOutroHH, hopHinhHH}};
 }
 
 export function chotBaoCao(loi, {boQua = '', soFrame = 0, soHop = 0} = {}) {
@@ -346,7 +415,7 @@ async function chay(tepProps, tepRa) {
           preferredEffectBackend: 'auto', onLog: () => {},
         });
         const evalOpts = {
-          kiemT2: thucTe,
+          kiemT2: thucTe || xsNgan,
           doXacSuat: xsNgan,
           tenThuongHieu: inputProps.thuongHieu?.ten || 'Story Math',
         };
@@ -357,8 +426,8 @@ async function chay(tepProps, tepRa) {
           soFrame++;
           soHop += hop.length;
           loi.push(...soiHop(hop, frame, canh));
-          loi.push(...soiDomPhu(dom, {frame, canh, thucTe, boCuc: inputProps.boCuc || ''}));
-          if (xsNgan && dom?.shape !== undefined && /^(Bước |Nội dung)/.test(canh)) {
+          loi.push(...soiDomPhu(dom, {frame, canh, thucTe: thucTe || (xsNgan && /^Chuyển bước/.test(canh)), boCuc: inputProps.boCuc || ''}));
+          if (xsNgan && dom?.shape !== undefined && /^(Bước |Nội dung|Chuyển bước)/.test(canh)) {
             xsSamples.push({frame: frame - lech, shape: dom.shape});
           }
         }

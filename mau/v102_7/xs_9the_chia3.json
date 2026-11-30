@@ -1,0 +1,176 @@
+{
+ "id": "VD261130-V1027-THE9",
+ "mon": "XAC_SUAT",
+ "luong": "thuc_te_xac_suat",
+ "lop": "10",
+ "tieu_de": "Tổng hai thẻ chia hết cho 3",
+ "chu_de": "Xác suất cổ điển",
+ "chu_de_ngan": "XÁC SUẤT CỔ ĐIỂN",
+ "cau_hook": "RÚT HAI THẺ TỪ 1 ĐẾN 9: TỔNG CHIA HẾT CHO 3 CÓ DỄ KHÔNG",
+ "de_bai": "Có 9 tấm thẻ đánh số từ 1 đến 9. Rút ngẫu nhiên 2 thẻ. Tính xác suất để tổng hai số trên thẻ chia hết cho 3.",
+ "dap_an_cuoi": "1/3",
+ "canh": [
+  {
+   "so": 1,
+   "loai": "de_bai",
+   "loi_thoai": "Rút hai thẻ từ chín thẻ đánh số 1 đến 9. Xác suất tổng chia hết cho 3 là bao nhiêu?",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 2,
+   "loai": "tinh_toan",
+   "loi_thoai": "Không gian mẫu là tổ hợp chập 2 của 9, bằng 36.",
+   "noi_dung_man_hinh": [
+    "n(\\Omega) = C_9^2 = 36"
+   ]
+  },
+  {
+   "so": 3,
+   "loai": "bay",
+   "loi_thoai": "Bẫy: đếm tay từng cặp rất dễ sót. Hãy chia thẻ theo số dư khi chia cho 3.",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 4,
+   "loai": "tinh_toan",
+   "loi_thoai": "Dư 0 gồm 3, 6, 9. Dư 1 gồm 1, 4, 7. Dư 2 gồm 2, 5, 8.",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 5,
+   "loai": "tinh_toan",
+   "loi_thoai": "Tổng chia hết cho 3 khi cùng dư 0, có 3 cách, hoặc một dư 1 một dư 2, có 9 cách. Tổng 12 cách.",
+   "noi_dung_man_hinh": [
+    "n(A) = C_3^2 + 3 \\cdot 3 = 12"
+   ]
+  },
+  {
+   "so": 6,
+   "loai": "dap_an",
+   "loi_thoai": "Vậy xác suất bằng 12 phần 36, tức là 1 phần 3.",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 7,
+   "loai": "ket_luan",
+   "loi_thoai": "Chia theo số dư là đếm nhanh nhất!",
+   "noi_dung_man_hinh": []
+  }
+ ],
+ "khung4tang": {
+  "de_ghim": [
+   {
+    "nhan": "9 thẻ: 1 → 9"
+   },
+   {
+    "nhan": "Rút 2 thẻ"
+   },
+   {
+    "nhan": "P = ?"
+   }
+  ],
+  "canh_3d_vector": {
+   "khuon": "luoi_the_bi_xac_suat",
+   "tham_so": {
+    "vat": "the",
+    "N": 9,
+    "k": 2
+   }
+  },
+  "buoc": [
+   {
+    "canh": 1,
+    "nhan": "Đề bài",
+    "tieu_de": "9 thẻ, rút 2",
+    "the": [
+     {
+      "loai": "chu",
+      "noi_dung": "Thẻ 1 → 9, rút ngẫu nhiên 2"
+     }
+    ]
+   },
+   {
+    "canh": 2,
+    "khi_noi": "Không gian mẫu",
+    "nhan": "Phân tích",
+    "tieu_de": "Không gian mẫu",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "n(\\Omega) = C_9^2 = 36"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 3,
+    "khi_noi": "Bẫy",
+    "nhan": "Bẫy tư duy",
+    "tieu_de": "Đếm tay dễ sót",
+    "the": [
+     {
+      "loai": "chu",
+      "noi_dung": "Chia theo số dư khi chia cho 3"
+     }
+    ]
+   },
+   {
+    "canh": 4,
+    "khi_noi": "Dư 0 gồm",
+    "nhan": "Phân nhóm",
+    "tieu_de": "3 nhóm số dư",
+    "the": [
+     {
+      "loai": "chu",
+      "noi_dung": "Dư 0 | Dư 1 | Dư 2"
+     }
+    ]
+   },
+   {
+    "canh": 5,
+    "khi_noi": "Tổng chia hết",
+    "nhan": "Tính toán",
+    "tieu_de": "Đếm cặp thuận lợi",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "n(A) = C_3^2 + 3 \\cdot 3 = 12"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 6,
+    "khi_noi": "Vậy xác suất",
+    "nhan": "Đáp án",
+    "tieu_de": "P = 1/3",
+    "mau": "vang",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "chot": true,
+      "dong": [
+       "P = \\dfrac{12}{36} = \\dfrac{1}{3}"
+      ]
+     }
+    ]
+   }
+  ],
+  "tom_tat_3_buoc": [
+   {
+    "chien_thuat": "Không gian mẫu",
+    "cong_thuc": "C_9^2 = 36"
+   },
+   {
+    "chien_thuat": "Chia 3 nhóm số dư",
+    "cong_thuc": "0 \\mid 1 \\mid 2"
+   },
+   {
+    "chien_thuat": "Cặp thuận lợi",
+    "cong_thuc": "3 + 9 = 12"
+   }
+  ]
+ }
+}

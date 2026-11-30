@@ -65,12 +65,12 @@ thu('đề "3 trạm phát tín hiệu A, B, C" -> so_do_diem_ket_noi qua hộp 
 
 def t_bi_that():
     assert du_phong_t2.chon_manh_du_phong(kb_mau("Hộp kín chứa 4 viên bi đỏ và 5 viên bi xanh, chọn ngẫu nhiên 2 bi."))["manh"] == "hop_bi_mau"
-    assert du_phong_t2.chon_manh_du_phong(kb_mau("Hộp kín chứa 10 tấm thẻ đánh số từ 1 đến 10, rút 2 thẻ."))["manh"] == "la_bai_the_so"
+    assert du_phong_t2.chon_manh_du_phong(kb_mau("Hộp kín chứa 10 tấm thẻ đánh số từ 1 đến 10, rút 2 thẻ."))["manh"] == "day_the_so"   # v102.7: đủ 10 thẻ 1..10 (không còn icon 1 lá bài ghi số lẻ)
     assert du_phong_t2.chon_manh_du_phong(kb_mau("Mạch điện có 3 bóng đèn mắc nối tiếp, mỗi bóng hỏng độc lập."))["manh"] != "hop_bi_mau"
     assert du_phong_t2.la_de_co_bi("bốc thăm trong hộp") and not du_phong_t2.la_de_co_bi("ba trạm phát sóng")
 
 
-thu("đề có bi thật vẫn hop_bi_mau; hộp kín chứa thẻ -> la_bai_the_so; bóng đèn KHÔNG phải bi", t_bi_that)
+thu("đề có bi thật vẫn hop_bi_mau; hộp kín chứa thẻ 1..10 -> day_the_so; bóng đèn KHÔNG phải bi", t_bi_that)
 
 
 def t_rut_mau():

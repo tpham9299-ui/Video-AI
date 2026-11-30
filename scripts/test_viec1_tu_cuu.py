@@ -291,10 +291,10 @@ print("2. Ca 2 — du_phong_t2.py tự cứu t2_trong (từ cảnh de_bai) & hin
 
 def test_du_phong_moi_tu_khoa_va_khong_khop():
     ca_de = [
-        ("THUC_TE", "Quán bán trà sữa lợi nhuận tối đa khi giảm giá vé.", "bieu_do_loi_nhuan"),
+        ("THUC_TE", "Quán bán trà sữa lợi nhuận tối đa khi giảm giá vé.", "do_thi_tang_truong"),   # v102.7: parabol cực trị theo bước
         ("THUC_TE", "Bể nước có vòi chảy vào làm mực nước dâng dần theo thời gian.", "be_nuoc_muc_chat_long"),
         ("THUC_TE", "Một ô tô đang chuyển động với vận tốc 20 m/s thì hãm phanh.", "xe_di_chuyen"),
-        ("THUC_TE", "Gửi tiết kiệm ngân hàng với lãi suất kép 6% mỗi năm.", "tui_tien_lai_suat"),
+        ("THUC_TE", "Gửi tiết kiệm ngân hàng với lãi suất kép 6% mỗi năm.", "do_thi_tang_truong"),   # v102.7: cột kỳ hạn tăng dần (thay icon túi tiền)
         ("THUC_TE", "Khu vườn hình chữ nhật có hàng rào và lối đi bao quanh.", "vuon_chu_nhat_bo_song"),   # v102.6: vườn / rào -> sơ đồ 2D, cấm khối hộp 3D
         ("THUC_TE", "Thùng hình hộp chữ nhật không nắp có thể tích 32 dm³.", "hop_chu_nhat_3d"),
         ("THUC_TE", "Đồng hồ kim giờ và kim phút gặp nhau sau bao nhiêu phút?", "dong_ho_thoi_gian"),
@@ -302,7 +302,7 @@ def test_du_phong_moi_tu_khoa_va_khong_khop():
         ("XAC_SUAT", "Hộp kín chứa 4 viên bi đỏ và 5 viên bi xanh, chọn ngẫu nhiên 2 bi.", "hop_bi_mau"),
         ("XAC_SUAT", "Gieo hai con xúc xắc cân đối đồng chất, tính xác suất tổng bằng 7.", "xuc_xac_1_6"),
         ("XAC_SUAT", "Tung đồng xu 3 lần liên tiếp, tính xác suất có ít nhất 2 mặt ngửa.", "dong_xu"),
-        ("XAC_SUAT", "Rút ngẫu nhiên 3 tấm thẻ đánh số từ 1 đến 12.", "la_bai_the_so"),
+        ("XAC_SUAT", "Rút ngẫu nhiên 3 tấm thẻ đánh số từ 1 đến 12.", "day_the_so"),   # v102.7: đủ 12 thẻ 1..12
         ("XAC_SUAT", "Xét nghiệm y tế bằng công thức Bayes với tỉ lệ dương tính giả 5%.", "nut_cay_xac_suat"),
         ("XAC_SUAT", "Xếp 6 học sinh ngồi vào một hàng ghế sao cho An và Bình ngồi cạnh nhau.", "so_do_du_kien"),
     ]

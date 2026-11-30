@@ -32,6 +32,8 @@ MANH_THUC_TE = (
     "hop_chu_nhat_3d",
     "dong_ho_thoi_gian",
     "tru_trai_phang",
+    "vuon_chu_nhat_bo_song",
+    "do_thi_tang_truong",
 )
 MANH_XAC_SUAT = (
     "hop_bi_mau",
@@ -40,6 +42,8 @@ MANH_XAC_SUAT = (
     "la_bai_the_so",
     "nut_cay_xac_suat",
     "o_quy_tac_nhan",
+    "day_the_so",
+    "hop_the_mau",
 )
 
 # v102.3: CHỈ vẽ xe khi đề thật sự nói về ô tô / xe cộ / giao thông ("quãng đường", "vận tốc" đứng riêng KHÔNG đủ:
@@ -91,6 +95,8 @@ def trich_quy_tac_nhan(van):
     """Bài ngày sinh / bốc thẻ: k lượt (học sinh / người / lần) chọn từ N giá trị (thẻ 1..N, 365 ngày)."""
     t = str(van or "").lower()
     N = _so_sau(t, r"(?:từ\s*)?1\s*(?:đến|tới|-|–|…|\.\.\.)\s*(\d+)")
+    if N is None and "trich_so_the" in globals():
+        N = trich_so_the(t)   # v102.7: "1, 2, ..., 365"
     if N is None:
         N = _so_sau(t, r"(\d+)\s*(?:ngày|thẻ|tấm thẻ|lá|số)")
     k = _so_sau(t, r"(\d+)\s*(?:học sinh|người|bạn|em|vị khách|lần|thẻ được|lượt)")
@@ -100,6 +106,87 @@ def trich_quy_tac_nhan(van):
     if not (2 <= k <= 6 and N >= k):
         return None
     return {"N": N, "k": k}
+
+_SO_CHU = {"hai": 2, "ba": 3, "bốn": 4, "năm": 5, "sáu": 6, "bảy": 7, "tám": 8, "chín": 9, "mười": 10, "một": 1}
+
+
+def _so_hoac_chu(v):
+    v = str(v or "").strip().lower()
+    if v.isdigit():
+        return int(v)
+    return _SO_CHU.get(v)
+
+
+def trich_so_the(van):
+    """v102.7: số thẻ N của bộ thẻ đánh số trong đề ("đánh số từ 1 đến 12", "1, 2, ..., 365", "12 tấm thẻ"); None nếu không rõ.
+    KHÔNG BAO GIỜ mặc định 9 (lỗi khóa cứng 9 thẻ cam 1..9)."""
+    t = str(van or "").lower()
+    m = re.search(r"(?:từ\s*)?\b1\s*(?:đến|tới|–|…|\.\.\.)\s*(\d{1,4})\b(?!\s*(?:%|cm|m\b|km|kg|giờ|phút|năm|ngày))", t)
+    if m and int(m.group(1)) >= 2:
+        return int(m.group(1))
+    m = re.search(r"\b1\s*,\s*2\s*,\s*(?:3\s*,\s*)?(?:\.\.\.|…)\s*,?\s*(\d{1,4})", t)
+    if m:
+        return int(m.group(1))
+    for m in re.finditer(r"(\d{1,4}|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)\s*(?:tấm|chiếc|lá)?\s*thẻ", t):
+        # "rút / chọn / lấy 2 thẻ" là số thẻ ĐƯỢC CHỌN, không phải cỡ bộ thẻ
+        if re.search(r"(?:rút|chọn|lấy|bốc|mỗi bạn|ngẫu nhiên)\s*(?:ra\s*)?(?:đồng thời\s*)?(?:ngẫu nhiên\s*)?$", t[max(0, m.start() - 24):m.start()]):
+            continue
+        if (_so_hoac_chu(m.group(1)) or 0) >= 2:
+            return _so_hoac_chu(m.group(1))
+    return None
+
+
+def trich_nhom_du(van, N):
+    """v102.7: đề "chia hết cho k" với bộ thẻ 1..N (N <= 12, k = 2..4) -> nhóm theo số dư [Dư 0, Dư 1, ...]."""
+    t = str(van or "").lower()
+    m = re.search(r"chia hết cho\s*(\d)", t)
+    if not m or not N or N > 12:
+        return None
+    k = int(m.group(1))
+    if not 2 <= k <= 4:
+        return None
+    nhom = [[i for i in range(1, N + 1) if i % k == r] for r in range(k)]
+    return {"k": k, "nhom": nhom, "nhan": ["Dư %d" % r for r in range(k)]}
+
+
+_MAU_THE_DE = {"đỏ": "do", "xanh": "xanh", "vàng": "vang", "trắng": "trang", "cam": "cam", "tím": "tim", "đen": "den"}
+
+
+def trich_hop_the(van):
+    """v102.7 (khớp theNhieuHopHoacMau_ ở KiemTraHinh.gs): đề có >= 2 hộp / túi hoặc thẻ >= 2 màu -> danh sách hộp đúng số + màu.
+    Trả None khi đề không phải dạng nhiều hộp / nhiều màu."""
+    t = str(van or "").lower()
+    so_hop = 0
+    m = re.search(r"(\d+|hai|ba|bốn|năm)\s+(?:cái\s+)?(?:hộp|túi|bình)", t)
+    if m:
+        so_hop = _so_hoac_chu(m.group(1)) or 0
+    hop_rieng = []
+    for mh in re.finditer(r"(?:hộp|túi)\s*(?:thứ\s*)?(\d|i{1,3}|một|hai|ba)\b\s*(?:có|chứa|đựng|gồm)?([^.;]*)", t):
+        dem = {}
+        for mm in re.finditer(r"(\d+)\s*(?:tấm\s*|chiếc\s*|viên\s*|quả\s*)?(?:thẻ|bi|bóng|quả cầu)?\s*(?:màu\s*)?(đỏ|xanh|vàng|trắng|cam|tím|đen)", mh.group(2)):
+            k_ = _MAU_THE_DE[mm.group(2)]
+            dem[k_] = dem.get(k_, 0) + int(mm.group(1))
+        if dem:
+            hop_rieng.append(dem)
+    mau = []
+    for mm in re.finditer(r"thẻ\s+(?:màu\s+)?(đỏ|xanh|vàng|trắng|cam|tím|đen)", t):
+        if mm.group(1) not in mau:
+            mau.append(mm.group(1))
+    if so_hop < 2 and len(hop_rieng) < 2 and len(mau) < 2:
+        return None
+    if len(hop_rieng) >= 2:
+        ds = hop_rieng
+    else:
+        dem = {}
+        # chỉ phần GIẢ THIẾT (trước câu hỏi "Tính / Tìm xác suất") + lấy lần nêu đầu tiên mỗi màu ("đúng 2 thẻ đỏ" không ghi đè)
+        gia_thiet = re.split(r"tính xác suất|tìm xác suất|xác suất (?:để|của)", t)[0]
+        for mm in re.finditer(r"(\d+)\s*(?:tấm\s*|chiếc\s*)?thẻ\s*(?:màu\s*)?(đỏ|xanh|vàng|trắng|cam|tím|đen)", gia_thiet):
+            dem.setdefault(_MAU_THE_DE[mm.group(2)], int(mm.group(1)))
+        if not dem:
+            dem = {_MAU_THE_DE[c]: 2 for c in (mau or ["đỏ", "xanh"])}
+        ds = [dict(dem) for _ in range(max(1, min(4, so_hop or 1)))]
+    return [dict(h, ten="Hộp %d" % (i + 1)) for i, h in enumerate(ds[:4])]
+
 
 _MACRON = {"A": "Ā", "E": "Ē", "I": "Ī", "O": "Ō", "U": "Ū"}
 
@@ -211,6 +298,45 @@ def _trich_cong_thuc_chinh(kb, so_da):
     return ra[:4]
 
 
+RE_TOI_UU = re.compile(r"lớn nhất|nhỏ nhất|tối đa|tối thiểu|cực đại|cực tiểu|tối ưu", re.I)
+
+
+def _cac_dong_buoc(kb):
+    k4 = kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {}
+    for b in k4.get("buoc") or []:
+        if not isinstance(b, dict):
+            continue
+        for th in b.get("the") or []:
+            if isinstance(th, dict):
+                for line in (th.get("dong") if isinstance(th.get("dong"), list) else [th.get("noi_dung")]):
+                    if line:
+                        yield b, str(line)
+    for c in kb.get("canh") or []:
+        if isinstance(c, dict):
+            for line in c.get("noi_dung_man_hinh") or []:
+                yield {}, str(line)
+
+
+def _trich_dinh(kb, so_da):
+    """Nhãn đỉnh parabol / điểm tối ưu "x = 50/3" từ thẻ bước (bước Đáp án bị bỏ qua để không lộ sớm)."""
+    for b, line in _cac_dong_buoc(kb):
+        if re.search(r"đáp án|đáp số", str(b.get("nhan") or ""), re.I):
+            continue
+        s_ = _lam_sach_chu(line, 14)
+        if re.match(r"^[a-zA-Z]\s*=\s*[\d(]", s_) and not re.search(r"[a-zA-Z]{2}", s_):
+            return s_
+    return ""
+
+
+def _trich_tong_rao(kb):
+    """Ràng buộc tổng chiều dài lưới / rào ("3x + y = 100") từ thẻ bước."""
+    for _b, line in _cac_dong_buoc(kb):
+        s_ = _lam_sach_chu(line, 20)
+        if re.match(r"^\d*\s*[a-z](?:\s*\+\s*\d*\s*[a-z])+\s*=\s*\d", s_):
+            return s_
+    return ""
+
+
 DOI_TUONG_KET_NOI = r"trạm|tín hiệu|phát sóng|máy|thiết bị|linh kiện|mạch|công tắc|bóng đèn|thành phố|địa điểm|điểm|nút|xạ thủ|cầu thủ|vận động viên|đội"
 
 
@@ -263,13 +389,20 @@ def chon_manh_du_phong(kb):
             manh = "xuc_xac_1_6"
         elif re.search(r"đồng xu|tung xu|gieo xu|sấp|ngửa", t):
             manh = "dong_xu"
+        elif re.search(r"thẻ|phiếu", t_de) and trich_hop_the(t_de):
+            # v102.7: nhiều hộp / nhiều màu thẻ -> đúng số hộp + đúng màu, số lượng (trước đây rơi về 9 thẻ cam 1..9)
+            manh = "hop_the_mau"
         elif la_de_co_bi(t_de):
             manh = "hop_bi_mau"
         elif len(doi_tuong_dat_ten(van)) >= 2 and re.search(DOI_TUONG_KET_NOI, t_de):
             manh = "so_do_diem_ket_noi"
-        elif trich_quy_tac_nhan(t_de) and (RE_NGAY_SINH.search(t_de) or re.search(r"thẻ|lá bài|đánh số|phiếu", t_de)):
+        elif trich_quy_tac_nhan(t_de) and (RE_NGAY_SINH.search(t_de) or (re.search(r"thẻ|lá bài|đánh số|phiếu", t_de) and (trich_so_the(t_de) or 99) > 12)):
             # v102.3: ngày sinh / bốc thẻ có hoàn lại -> dãy ô quy tắc nhân đổi theo từng bước (không đứng im 2 icon)
+            # v102.7: bước Đề bài vẽ dải thẻ rút gọn 1, 2, 3, …, N kèm k lượt chọn (day_the_so)
             manh = "o_quy_tac_nhan"
+        elif re.search(r"thẻ|đánh số|phiếu", t_de) and trich_so_the(t_de):
+            # v102.7: thẻ 1..N tham số (N <= 12 đủ N thẻ; N > 12 dải rút gọn) + nhóm số dư khi đề hỏi chia hết
+            manh = "day_the_so"
         elif re.search(r"thẻ|lá bài|bộ bài|đánh số|phiếu", t_de):
             manh = "la_bai_the_so"
         elif re.search(r"bayes|xét nghiệm|dương tính|âm tính|có điều kiện|lần lượt|liên tiếp|độc lập|bắn|thi đấu|cây xác suất|sơ đồ cây|nhà máy|phân xưởng", t):
@@ -278,15 +411,26 @@ def chon_manh_du_phong(kb):
             manh = "la_bai_the_so"
         else:
             manh = "so_do_du_kien"
+        n_the = trich_so_the(t_de)
         return {"manh": manh, "mon": "XAC_SUAT", "bi": _trich_bi_mau(van_day_du), "so": _trich_so_lieu(van), "cong_thuc": cong_thuc,
-                "doi_tuong": doi_tuong_dat_ten(van), "qtn": trich_quy_tac_nhan(t_de), "dap_an": str(kb.get("dap_an_cuoi") or kb.get("dap_an") or "")}
+                "doi_tuong": doi_tuong_dat_ten(van), "qtn": trich_quy_tac_nhan(t_de), "dap_an": str(kb.get("dap_an_cuoi") or kb.get("dap_an") or ""),
+                "n_the": n_the, "nhom_du": trich_nhom_du(t_de, n_the), "hop_the": trich_hop_the(t_de) if manh == "hop_the_mau" else None,
+                "de": t_de}
 
     # Toán thực tế (THUC_TE): bài tiền bạc / tài chính TUYỆT ĐỐI không rơi về hop_chu_nhat_3d
     la_tai_chinh = bool(re.search(r"lãi suất|lãi kép|gửi tiết kiệm|ngân hàng|tiền gửi|trả góp|vay vốn|lạm phát|lợi nhuận|doanh thu|giá vé|giá bán|chi phí|giảm giá|tăng giá|tiền lãi|kinh doanh", t_de))
-    if re.search(r"lãi suất|lãi kép|gửi tiết kiệm|ngân hàng|tiền gửi|trả góp|vay vốn|lạm phát", t_de):
-        manh = "tui_tien_lai_suat"
+    toi_uu = bool(RE_TOI_UU.search(t_de))
+    kieu_do_thi = None
+    if RE_TRAI_PHANG.search(t_de) and (RE_KHOI_TRU.search(t_de) or RE_KHOI_NON.search(t_de) or re.search(r"hộp|lập phương|khối", t_de)):
+        # v102.7: kiến bò / quấn dây quanh khối -> trải phẳng TRƯỚC mọi nhánh khác ("lon nước", "quãng đường" không kéo sang bể / xe)
+        manh = "tru_trai_phang"
+    elif re.search(r"lãi suất|lãi kép|gửi tiết kiệm|ngân hàng|tiền gửi|trả góp|vay vốn|lạm phát|cấp số nhân|tăng trưởng|dân số|vi khuẩn|mỗi năm tăng|tăng thêm\s*\d+\s*%", t_de):
+        # v102.7: tăng trưởng / lãi kép -> đồ thị cột kỳ hạn / đường cong mũ đổi theo bước (thay icon túi tiền đứng yên)
+        manh = "do_thi_tang_truong"
+        kieu_do_thi = "mu" if re.search(r"dân số|vi khuẩn|tăng trưởng|cấp số nhân", t_de) and not re.search(r"lãi|tiền|gửi", t_de) else "cot"
     elif re.search(r"lợi nhuận|doanh thu|giá vé|giá bán|chi phí|giảm giá|tăng giá|kinh doanh|bán được|khách hàng|cửa hàng|quán", t_de):
-        manh = "bieu_do_loi_nhuan"
+        manh = "do_thi_tang_truong"
+        kieu_do_thi = "parabol" if toi_uu else "cot"
     elif re.search(r"bể|nước|chất lỏng|vòi|chảy|dung dịch|bồn nước|lít|thể tích nước|mực nước", t):
         manh = "be_nuoc_muc_chat_long"
     elif RE_KHOI_TRU.search(t_de) or RE_KHOI_NON.search(t_de) or (RE_TRAI_PHANG.search(t_de) and re.search(r"hộp|lập phương|hình trụ|hình nón|khối", t_de)):
@@ -303,12 +447,17 @@ def chon_manh_du_phong(kb):
     elif not la_tai_chinh and re.search(r"hộp|bìa|thùng|lập phương|lăng trụ|khối|thể tích|cắt góc|gập", t):
         manh = "hop_chu_nhat_3d"
     elif la_tai_chinh:
-        manh = "tui_tien_lai_suat"
+        manh = "do_thi_tang_truong"
+        kieu_do_thi = "cot"
+    elif toi_uu and re.search(r"hàm số|parabol|bậc hai|quỹ đạo|độ cao|ném|đỉnh", t_de):
+        manh = "do_thi_tang_truong"
+        kieu_do_thi = "parabol"
     else:
         manh = "so_do_du_kien"
     khoi = "non" if RE_KHOI_NON.search(t_de) else ("tru" if RE_KHOI_TRU.search(t_de) else "hop")
     return {"manh": manh, "mon": "THUC_TE", "bi": {}, "so": _trich_so_lieu(van), "cong_thuc": cong_thuc, "de": t_de,
-            "khoi": khoi, "kich_thuoc": trich_khoi_trai_phang(van), "dap_an": str(kb.get("dap_an_cuoi") or kb.get("dap_an") or "")}
+            "khoi": khoi, "kich_thuoc": trich_khoi_trai_phang(van), "dap_an": str(kb.get("dap_an_cuoi") or kb.get("dap_an") or ""),
+            "kieu_do_thi": kieu_do_thi or "parabol", "toi_uu": toi_uu, "dinh": _trich_dinh(kb, so_da), "tong_rao": _trich_tong_rao(kb)}
 
 
 def vai_tro_buoc(b, i, n_eff):
@@ -412,8 +561,11 @@ def _gia_tri_mo_hinh_buoc(chon, idx, n, nhan_buoc, so_da, vai="phan_tich"):
         C, r, h = kt.get("C"), kt.get("r"), kt.get("h")
         if C is None and r is not None:
             C = 2 * math.pi * r
+        de_tp = str(chon.get("de") or "")
+        nua = bool(re.search(r"đối diện|xuyên tâm|nửa vòng", de_tp)) or not re.search(r"(?:một|1|hai|2|ba|3)\s*vòng", de_tp)
+        ca = ("C = " + so_viet_gon(C) + dv) if C else "C"
         if khoi == "tru":
-            a = ("C/2 = " + so_viet_gon(C / 2.0) + dv) if C else "C/2"
+            a = (("C/2 = " + so_viet_gon(C / 2.0) + dv) if C else "C/2") if nua else ca
         elif khoi == "non":
             a = ("l = " + so_viet_gon(h) + dv) if h else "l"
         else:
@@ -424,7 +576,7 @@ def _gia_tri_mo_hinh_buoc(chon, idx, n, nhan_buoc, so_da, vai="phan_tich"):
         if da_cong_bo:
             m = re.search(r"\d+(?:[.,]\d+)?(?:\s*(?:cm|dm|mm|km|m)\b)?", str(chon.get("dap_an") or ""))
             d = ("d = " + m.group(0)) if m else "d min"
-        gt = {"khoi": khoi, "pha": pha, "a": a, "b": b, "d": d, "bay": "Không xuyên"}
+        gt = {"khoi": khoi, "pha": pha, "a": a, "ca": ca if khoi == "tru" else a, "b": b, "d": d, "bay": "Không xuyên"}
         return gt, ("ket" if da_cong_bo else mau), nhan_sach
 
     if manh == "vuon_chu_nhat_bo_song":
@@ -433,11 +585,19 @@ def _gia_tri_mo_hinh_buoc(chon, idx, n, nhan_buoc, so_da, vai="phan_tich"):
         bo = "tuong" if re.search(r"tường", de) else ("song" if re.search(r"sông|bờ|kênh|suối|hồ", de) else "khong")
         pha = {"de_bai": 0, "bay": 1, "phan_tich": 1, "tinh_toan": 2}.get(vai, 3)
         gt = {"x": "x", "y": "y", "vach": so_vach, "bo": bo, "pha": pha}
-        if da_cong_bo:
-            m = re.search(r"\d+(?:[.,]\d+)?", str(chon.get("dap_an") or ""))
-            if m:
-                gt["s"] = "S = " + __import__("khung4tang.moc_thoi_gian", fromlist=["x"]).lam_tron_so_hien(m.group(0).replace(".", ","))
-        return gt, ("ket" if da_cong_bo else mau), nhan_sach
+        if chon.get("tong_rao"):
+            gt["tong"] = _che_dap_an_nhan(chon["tong_rao"], so_da)
+        s_max = ""
+        m = re.search(r"\d+(?:[.,]\d+)?", str(chon.get("dap_an") or ""))
+        if m:
+            s_max = "S = " + __import__("khung4tang.moc_thoi_gian", fromlist=["x"]).lam_tron_so_hien(m.group(0).replace(".", ","))
+        if da_cong_bo and s_max:
+            gt["s"] = s_max
+        if vai == "tinh_toan" and chon.get("toi_uu"):
+            # v102.7: bước Tính toán của bài tối ưu -> parabol S(x) có đỉnh cực trị (hình đổi rõ, không đứng im sơ đồ vườn)
+            gt_dt = {"kieu": "parabol", "pha": 2, "dinh": _che_dap_an_nhan(chon.get("dinh") or "Đỉnh", so_da), "truc": ["x", "S"]}
+            return gt_dt, mau, "", "do_thi_tang_truong"
+        return gt, ("ket" if da_cong_bo else mau), ""
 
     if manh == "o_quy_tac_nhan":
         q = chon.get("qtn") or {"N": 6, "k": 3}
@@ -445,7 +605,11 @@ def _gia_tri_mo_hinh_buoc(chon, idx, n, nhan_buoc, so_da, vai="phan_tich"):
         rong = [str(N)] * k
         giam = [str(N - j) for j in range(k)]
         ket = ""
+        doi = bool(re.search(r"ít nhất|trùng|biến cố đối|khác nhau", str(chon.get("de") or "")))
         if vai == "de_bai":
+            if re.search(r"thẻ|phiếu|đánh số", str(chon.get("de") or "")):
+                # v102.7: dải thẻ rút gọn 1, 2, 3, …, N + k lượt chọn (không icon xấp thẻ ghi số lẻ)
+                return {"n": N, "k": k, "rong": 470}, "cam", "", "day_the_so"
             gt = {"o": ["?"] * k, "hien": 0, "tren": "%d lượt · 1→%d" % (k, N)}
         elif vai == "bay":
             gt = {"o": rong, "hien": 1, "tren": "Bẫy: đếm ≥ 2 trùng"}
@@ -458,7 +622,55 @@ def _gia_tri_mo_hinh_buoc(chon, idx, n, nhan_buoc, so_da, vai="phan_tich"):
             gt = {"o": giam, "hien": k if vai != "tinh_toan" else max(2, min(k, idx)), "tren": "n(Ā) = %d·…·%d" % (N, N - k + 1), "ket": ket}
             if vai == "thu_lai":
                 gt["tren"] = "1 − P(Ā) = P(A)"
+            if doi and vai in ("tinh_toan", "dap_an", "thu_lai"):
+                gt["tach"] = ["Toàn bộ", "Ā", "A"]
+                gt.pop("ket", None)
         return gt, ("ket" if da_cong_bo else mau), nhan_sach
+
+    if manh == "day_the_so":
+        N = int(chon.get("n_the") or 0) or 6
+        q = chon.get("qtn") or {}
+        k = int(q.get("k") or 0) if q else 0
+        nd = chon.get("nhom_du")
+        gt = {"n": N, "rong": 470}
+        if k:
+            gt["k"] = k
+        if nd and vai not in ("de_bai", "bay"):
+            gt.update({"nhom": nd["nhom"], "nhan_nhom": nd["nhan"], "pha": 1})
+            if vai in ("tinh_toan", "dap_an", "thu_lai"):
+                gt["sang"] = [str(v) for v in nd["nhom"][0]]
+        elif vai in ("tinh_toan", "dap_an", "thu_lai") and k:
+            gt["sang"] = [str(v) for v in range(1, min(k, N) + 1)]
+        elif vai == "bay":
+            gt["tren"] = "Đếm cả trường hợp lặp?"
+        return gt, ("ket" if da_cong_bo else "cam"), ""
+
+    if manh == "hop_the_mau":
+        hop = [dict(h) for h in (chon.get("hop_the") or [])] or [{"ten": "Hộp 1", "do": 2, "xanh": 2}, {"ten": "Hộp 2", "do": 2, "xanh": 2}]
+        gt = {"hop": hop, "rong": 470}
+        if vai == "de_bai":
+            gt["tren"] = "%d hộp" % len(hop)
+        elif vai not in ("bay",):
+            gt["sang"] = min(len(hop) - 1, max(0, idx - 1))
+            mau0 = next((k_ for k_ in hop[gt["sang"]] if k_ != "ten"), "do")
+            if vai in ("tinh_toan", "dap_an", "thu_lai"):
+                gt["chon"] = [gt["sang"], mau0]
+        return gt, ("ket" if da_cong_bo else "nhan"), ""
+
+    if manh == "do_thi_tang_truong":
+        kieu = chon.get("kieu_do_thi") or "parabol"
+        pha = {"de_bai": 0, "bay": 1, "phan_tich": 1, "tinh_toan": 2}.get(vai, 3)
+        truc = ["t", "T"] if kieu in ("cot", "mu") else ["x", "y"]
+        if re.search(r"lợi nhuận|doanh thu", str(chon.get("de") or "")):
+            truc = ["x", "L"]
+        gt = {"kieu": kieu, "pha": pha, "truc": truc, "so_cot": min(6, 2 + idx)}
+        if kieu == "parabol":
+            gt["dinh"] = _che_dap_an_nhan(chon.get("dinh") or "Đỉnh", so_da) if pha >= 2 else ""
+        if da_cong_bo:
+            dap = _lam_sach_chu(chon.get("dap_an"), 16)
+            if dap:
+                gt["gia_tri"] = dap
+        return gt, ("ket" if da_cong_bo else mau), ""
 
     if manh == "bieu_do_loi_nhuan":
         ds_cot = [
@@ -609,6 +821,17 @@ def _ham_so_do_diem_ket_noi_py():
     ]
 
 
+# v102.7: bố cục sân khấu dự phòng — người que nhỏ gọn bên trái, MÔ HÌNH to ở giữa-phải (trước đây mô hình ~180 px, khó đọc)
+X_NHAN_VAT, SCALE_NHAN_VAT = 138, 1.0
+X_VACH = 262
+X_MO_HINH = 532
+SCALE_MO_HINH = {
+    "vuon_chu_nhat_bo_song": 1.62, "tru_trai_phang": 1.5, "do_thi_tang_truong": 1.55, "day_the_so": 1.4, "hop_the_mau": 1.2,
+    "o_quy_tac_nhan": 1.2, "hop_bi_mau": 1.6, "xuc_xac_1_6": 1.6, "dong_xu": 1.6, "nut_cay_xac_suat": 1.5,
+}
+Y_MO_HINH = {"vuon_chu_nhat_bo_song": 272, "day_the_so": 268, "hop_the_mau": 262, "o_quy_tac_nhan": 256}
+
+
 def sinh_ma_du_phong(kb):
     """Sinh mã Python thuần dùng `kho_manh_svg` cho `tu_sinh_svg.py` (không dùng API).
     Mỗi bước gom trọn [người que + vạch chia + mô hình/sơ đồ dữ kiện] vào 1 lớp `nhom='t2_du_phong'`
@@ -634,7 +857,7 @@ def sinh_ma_du_phong(kb):
     dong.extend([
         "def ve():",
         "    lop = []",
-        '    vach = \'<line x1="392" y1="84" x2="392" y2="456" stroke="#3A4A60" stroke-width="2" stroke-dasharray="8 8" stroke-opacity="0.55"/>\'',
+        '    vach = \'<line x1="262" y1="84" x2="262" y2="456" stroke="#3A4A60" stroke-width="2" stroke-dasharray="8 8" stroke-opacity="0.55"/>\'',
     ])
 
     for i in range(n):
@@ -644,12 +867,16 @@ def sinh_ma_du_phong(kb):
         nv_fn, nv_mau = nv_list[i]
         nv_nhan = nv_nhan_ds[i]
 
-        gt_mh, mau_mh, nhan_mh = _gia_tri_mo_hinh_buoc(chon, i, n, ten_b, so_da, vai_ds[i])
-        hu = "moc" if i == 0 else ("sang" if i == n - 1 else ("no" if i % 2 == 1 else "ve"))
+        kq_b = _gia_tri_mo_hinh_buoc(chon, i, n, ten_b, so_da, vai_ds[i])
+        gt_mh, mau_mh, nhan_mh = kq_b[:3]
+        manh_i = kq_b[3] if len(kq_b) > 3 else manh
+        # v102.7: KHÔNG dùng 've' (quét trái -> phải 1,1 s) cho lớp thay cả sân khấu: lớp cũ cùng nhóm đã tắt nên khung đầu bước
+        # chỉ còn dải mép trái (mảnh pill "C" cụt) — dùng mọc / nở / sáng (hiện trọn ngay từ khung đầu).
+        hu = "moc" if i == 0 else ("sang" if i == n - 1 else ("no" if i % 2 == 1 else "moc"))
 
         dong.append(
-            "    nv_%d = km.%s(210, 272, scale=1.24, nhan=%r, mau=%r)"
-            % (i, nv_fn, nv_nhan, nv_mau)
+            "    nv_%d = km.%s(%d, 300, scale=%.2f, nhan=%r, mau=%r)"
+            % (i, nv_fn, X_NHAN_VAT, SCALE_NHAN_VAT, nv_nhan, nv_mau)
         )
         if manh == "so_do_du_kien":
             dong.append(
@@ -663,8 +890,8 @@ def sinh_ma_du_phong(kb):
             )
         else:
             dong.append(
-                "    mh_%d = km.%s(585, 272, scale=1.26, nhan=%r, gia_tri=%r, mau=%r)"
-                % (i, manh, nhan_mh, gt_mh, mau_mh)
+                "    mh_%d = km.%s(%d, %d, scale=%.2f, nhan=%r, gia_tri=%r, mau=%r)"
+                % (i, manh_i, X_MO_HINH, Y_MO_HINH.get(manh_i, 262), SCALE_MO_HINH.get(manh_i, 1.45), nhan_mh, gt_mh, mau_mh)
             )
         dong.append(
             "    svg_%d = '<g data-du-phong=\"buoc_%d\">' + vach + nv_%d + mh_%d + '</g>'"

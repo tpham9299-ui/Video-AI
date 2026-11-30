@@ -69,7 +69,9 @@ W, H = 9.0, 16.0
 # Tầng 2 của KhungHinhHoc trong SAFE_ZONE_TIKTOK (px x: 130..950, y: 398..1046) quy về khung 9x16
 # v102.6: đáy -0,65 (y ≈ 1038 px) để nhãn đỉnh đáy (vd "C") lọt xuống ~1080 px, chạm badge "BƯỚC 0x" của thẻ T3 (đỉnh ~1090 px)
 # -> nâng đáy lên -0,30 (y ≈ 996 px): nhãn dưới cùng còn cách thẻ T3 >= 40 px.
-VUNG_T2 = {"x0": -3.35, "x1": 3.35, "y0": -0.30, "y1": 4.60}
+# v102.7: KhungHinhHoc co vùng vẽ (đệm đáy DEM_DAY_T2_HH = 64 px) -> đáy hình -0,10 (y ≈ 972 px), nhãn đỉnh dưới cùng
+# (vd "M", "C") kết thúc ≤ ~1015 px, cách badge "BƯỚC 0x" của T3 (≥ 1074 px) ≥ 55 px.
+VUNG_T2 = {"x0": -3.25, "x1": 3.25, "y0": -0.10, "y1": 4.55}
 _V_GOC = bo_cuc.VUNG_HINH
 _S_T2 = min(
     (VUNG_T2["x1"] - VUNG_T2["x0"]) / max(_V_GOC["x1"] - _V_GOC["x0"], 1e-9),

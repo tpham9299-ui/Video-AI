@@ -424,8 +424,9 @@ await test('Luồng 2 pha Script-First (Single Source of Truth + Pha 2A -> Pha 2
       assert.deepEqual(Array.from(kq.kb._v96_loi || []).filter(x => /^XS_SAI_DAP_SO/.test(x)), [], 'Không phát sinh XS_SAI_DAP_SO');
       assert.ok(!ctx.kiemTraQuyTrinh_(kq.kb).nang.some(x => /THIEU_PHAN_QUY_TRINH|THU_LAI_HINH_THUC/.test(x)), 'XAC_SUAT đủ thu_lai');
     } else if (mang === 'THUC_TE') {
-      assert.equal(kq.nguon_hinh, 'kho_manh_svg:tui_tien_lai_suat', 'Bài tiền bạc ánh xạ đúng mảnh tui_tien_lai_suat (cấm khối hộp)');
-      assert.ok(kq.kb.khung4tang.tu_sinh && kq.kb.khung4tang.tu_sinh.ma.includes('tui_tien_lai_suat'));
+      // v102.7: bài tiền bạc -> đồ thị tăng trưởng đổi theo bước (thay icon túi tiền đứng yên), vẫn cấm khối hộp
+      assert.equal(kq.nguon_hinh, 'kho_manh_svg:do_thi_tang_truong', 'Bài tiền bạc ánh xạ đúng mảnh do_thi_tang_truong (cấm khối hộp)');
+      assert.ok(kq.kb.khung4tang.tu_sinh && kq.kb.khung4tang.tu_sinh.ma.includes('do_thi_tang_truong') && !kq.kb.khung4tang.tu_sinh.ma.includes('hop_chu_nhat_3d'));
       assert.ok(!kq.kb.khung4tang.tu_sinh.ma.includes('hop_chu_nhat_3d'));
       assert.ok(!ctx.kiemTraQuyTrinh_(kq.kb).nang.some(x => /THIEU_PHAN_QUY_TRINH|THU_LAI_HINH_THUC/.test(x)), 'THUC_TE đủ thu_lai');
     } else if (mang === 'HINH_PHANG') {

@@ -1,0 +1,155 @@
+{
+ "id": "TT261130-V1027-TRU",
+ "mon": "THUC_TE",
+ "luong": "thuc_te_xac_suat",
+ "lop": "9",
+ "tieu_de": "Con kiến bò quanh hình trụ",
+ "chu_de": "Trải phẳng hình trụ",
+ "chu_de_ngan": "TRẢI PHẲNG HÌNH TRỤ",
+ "cau_hook": "CON KIẾN BÒ QUANH LON NƯỚC: ĐƯỜNG NGẮN NHẤT DÀI BAO NHIÊU",
+ "de_bai": "Một con kiến bò trên mặt xung quanh của một hình trụ có chu vi đáy 10 cm và chiều cao 12 cm, từ điểm A ở đáy tới điểm B ở đỉnh đối diện. Tìm quãng đường ngắn nhất con kiến phải bò.",
+ "dap_an_cuoi": "13",
+ "cta": "Lưu lại mẹo trải phẳng nhé!",
+ "canh": [
+  {
+   "so": 1,
+   "loai": "de_bai",
+   "loi_thoai": "Con kiến bò quanh hình trụ chu vi đáy 10 xăng-ti-mét, cao 12 xăng-ti-mét. Đường ngắn nhất dài bao nhiêu?",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 2,
+   "loai": "bay",
+   "loi_thoai": "Bẫy: kiến không thể khoan xuyên qua thân trụ, nó chỉ bò trên mặt xung quanh.",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 3,
+   "loai": "tinh_toan",
+   "loi_thoai": "Trải phẳng mặt xung quanh thành hình chữ nhật, nửa vòng là 5 xăng-ti-mét, cao 12 xăng-ti-mét.",
+   "noi_dung_man_hinh": [
+    "\\dfrac{C}{2} = 5"
+   ]
+  },
+  {
+   "so": 4,
+   "loai": "tinh_toan",
+   "loi_thoai": "Đường ngắn nhất là đường chéo, theo Py-ta-go bằng căn của 25 cộng 144.",
+   "noi_dung_man_hinh": [
+    "d^2 = 5^2 + 12^2"
+   ]
+  },
+  {
+   "so": 5,
+   "loai": "dap_an",
+   "loi_thoai": "Vậy quãng đường ngắn nhất là 13 xăng-ti-mét.",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 6,
+   "loai": "ket_luan",
+   "loi_thoai": "Gặp mặt cong, hãy trải phẳng!",
+   "noi_dung_man_hinh": []
+  }
+ ],
+ "khung4tang": {
+  "de_ghim": [
+   {
+    "nhan": "C = 10 cm"
+   },
+   {
+    "nhan": "h = 12 cm"
+   },
+   {
+    "nhan": "d = ?"
+   }
+  ],
+  "tu_sinh": {
+   "ma": "import kho_manh_svg as km\n\ndef ve():\n    return [{'buoc': i, 'svg': km.xe_di_chuyen(400, 270, scale=1.4, nhan='Bước %d' % (i + 1)), 'hieu_ung': 've', 'khi_noi': '', 'nhan': 'x%d' % i, 'nhom': 'xe'} for i in range(5)]\n",
+   "mo_ta": "ô tô (sai)"
+  },
+  "buoc": [
+   {
+    "canh": 1,
+    "nhan": "Đề bài",
+    "tieu_de": "Kiến bò quanh trụ",
+    "the": [
+     {
+      "loai": "chu",
+      "noi_dung": "Từ A ở đáy tới B ở đỉnh đối diện"
+     }
+    ]
+   },
+   {
+    "canh": 2,
+    "khi_noi": "Bẫy",
+    "nhan": "Bẫy tư duy",
+    "tieu_de": "Không xuyên qua thân",
+    "the": [
+     {
+      "loai": "chu",
+      "noi_dung": "Chỉ bò trên mặt xung quanh"
+     }
+    ]
+   },
+   {
+    "canh": 3,
+    "khi_noi": "Trải phẳng",
+    "nhan": "Trải phẳng",
+    "tieu_de": "Hình chữ nhật 5 × 12",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "\\dfrac{C}{2} = 5"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 4,
+    "khi_noi": "Đường ngắn nhất",
+    "nhan": "Tính toán",
+    "tieu_de": "Py-ta-go",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "d^2 = 5^2 + 12^2"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 5,
+    "khi_noi": "Vậy quãng đường",
+    "nhan": "Đáp án",
+    "tieu_de": "Ngắn nhất 13 cm",
+    "mau": "vang",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "chot": true,
+      "dong": [
+       "d = 13 \\text{ cm}"
+      ]
+     }
+    ]
+   }
+  ],
+  "tom_tat_3_buoc": [
+   {
+    "chien_thuat": "Không đi xuyên khối",
+    "cong_thuc": "\\text{mặt xung quanh}"
+   },
+   {
+    "chien_thuat": "Trải phẳng thành hình chữ nhật",
+    "cong_thuc": "5 \\times 12"
+   },
+   {
+    "chien_thuat": "Đường chéo theo Py-ta-go",
+    "cong_thuc": "d = 13"
+   }
+  ]
+ }
+}

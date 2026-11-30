@@ -986,6 +986,12 @@ def tru_trai_phang(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
                 _f(L[0]), _f(L[1]), _f(rx * s), _f(ry * s), _f(R[0]), _f(R[1]), MAU["chu"], _f(w))
             out += _ellipse(p(cx, yt), rx * s, ry * s, mc, MAU["chu"], w, fo=0.55)
             A, B = p(cx, yb + ry), p(cx, yt - ry)
+        if pha == 0 and khoi != "hop":
+            # v102.7: Cảnh Đề bài — đường bò của kiến quấn quanh mặt xung quanh (nét chấm hổ phách), chưa trải phẳng
+            q1, q2 = p(cx + rx * 0.9, yb - 26), p(cx - rx * 0.6, (yt + yb) / 2.0 - 4)
+            q3 = p(cx + rx * 0.7, yt + 22)
+            out += '<path d="M %s %s Q %s %s %s %s Q %s %s %s %s" fill="none" stroke="%s" stroke-width="%s" stroke-dasharray="3 7" stroke-linecap="round"/>' % (
+                _f(A[0]), _f(A[1]), _f(q1[0]), _f(q1[1]), _f(q2[0]), _f(q2[1]), _f(q3[0]), _f(q3[1]), _f(B[0]), _f(B[1]), MAU["ket"], _f(max(2.4, 3.2 * s)))
         if pha == 1:
             giua = p(cx + 70, (yt + yb) / 2.0)
             out += '<path d="M %s %s Q %s %s %s %s" fill="none" stroke="%s" stroke-width="%s" stroke-dasharray="8 6" stroke-linecap="round"/>' % (
@@ -995,7 +1001,8 @@ def tru_trai_phang(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
         out += _circle(B, 5.5 * s, MAU["la"], MAU["nen"], 1.6)
         out += _pill(A[0] - 40 * s, A[1] + 4 * s, "A", s, vien="ket", mau_chu="ket", toi_da=3)
         out += _pill(B[0], B[1] - 26 * s, "B", s, vien="la", mau_chu="la", toi_da=3)
-        ds_nhan = [str(g.get("a") or "").strip(), str(g.get("b") or "").strip()]
+        # nhãn khối nguyên: chu vi đáy C (không phải C/2 của hình trải phẳng) + chiều cao h
+        ds_nhan = [str(g.get("ca") or g.get("a") or "").strip(), str(g.get("b") or "").strip()]
         if pha == 1 and str(g.get("bay") or "").strip():
             ds_nhan = [str(g.get("bay")).strip()] + ds_nhan[:1]
     else:
@@ -1080,8 +1087,32 @@ def o_quy_tac_nhan(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
         out += _pill(x, y - 70 * s, str(g["tren"]), s, vien=mau or "nhan", mau_chu="chu", toi_da=20)
     if str(g.get("ket") or "").strip():
         out += _pill(x, y + 36 * s, str(g["ket"]), s, vien="ket", mau_chu="ket", toi_da=18)
+    tach = g.get("tach")
+    if tach:
+        # v102.7: thanh tách biến cố đối  [ Toàn bộ ] − [ Ā ] = [ A ]  (ô cuối sáng khi đã chốt)
+        nhan3 = list(tach) if isinstance(tach, (list, tuple)) else ["Toàn bộ", "Ā", "A"]
+        o3 = [(nhan3[0], "cu", 150.0), (nhan3[1] if len(nhan3) > 1 else "Ā", "do", 96.0), (nhan3[2] if len(nhan3) > 2 else "A", "la", 96.0)]
+        khe3 = 40.0
+        tong3 = sum(w for _, _, w in o3) + 2 * khe3
+        xo = -tong3 / 2.0
+        yo = 64.0
+        for j, (van, mk, wo) in enumerate(o3):
+            out += _rect(_pt(x, y, xo, yo, s), wo * s, 38 * s, MAU["nen"], _m(mk), max(1.8, 2.4 * s), rx=9 * s, fo=0.95)
+            cx_, cy_ = _pt(x, y, xo + wo / 2.0, yo + 19, s)
+            co3 = max(CO_CHU_SAN, int(round(22 * min(1.2, s))))
+            out += '<text x="%s" y="%s" fill="%s" font-size="%d" font-weight="800" text-anchor="middle">%s</text>' % (
+                _f(cx_), _f(cy_ + co3 * 0.35), _m(mk), co3, _thoat(_lam_sach_nhan(van, 10)))
+            if j < 2:
+                mx_, my_ = _pt(x, y, xo + wo + khe3 / 2.0, yo + 19, s)
+                d3 = 6.0 * s
+                if j == 0:   # dấu trừ
+                    out += _line((mx_ - d3, my_), (mx_ + d3, my_), MAU["chu"], max(2.0, 2.6 * s))
+                else:        # dấu bằng
+                    out += _line((mx_ - d3, my_ - 4 * s), (mx_ + d3, my_ - 4 * s), MAU["chu"], max(2.0, 2.6 * s))
+                    out += _line((mx_ - d3, my_ + 4 * s), (mx_ + d3, my_ + 4 * s), MAU["chu"], max(2.0, 2.6 * s))
+            xo += wo + khe3
     if nhan:
-        out += _pill(x, y + 78 * s, nhan, s, vien=mau or "nhan")
+        out += _pill(x, y + (124 if tach else 78) * s, nhan, s, vien=mau or "nhan")
     return '<g data-manh="o_quy_tac_nhan">' + out + "</g>"
 
 
@@ -1138,6 +1169,7 @@ def vuon_chu_nhat_bo_song(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
     nx = str(gt.get("x") or "x")
     ny = str(gt.get("y") or "y")
     out += _pill(x + (x0 - 22) * s, y + (y0 + h / 2) * s, nx, s * 0.82, vien="ket", mau_chu="ket", toi_da=10)
+    out += _pill(x + (x0 + w + 22) * s, y + (y0 + h / 2) * s, nx, s * 0.82, vien="ket", mau_chu="ket", toi_da=10)
     out += _pill(x, y + (y0 + h + 22) * s, ny, s * 0.82, vien="ket", mau_chu="ket", toi_da=16)
     if nhan_bo:
         out += _pill(x, y + (y0 - 40) * s, nhan_bo, s * 0.78, vien="nhan", mau_chu="nhan", toi_da=10)
@@ -1145,9 +1177,256 @@ def vuon_chu_nhat_bo_song(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
         out += _pill(x, y + (y0 + h / 2) * s, gia_tri.strip(), s * 0.86, vien=mau or "la", toi_da=16)
     elif gt.get("s"):
         out += _pill(x, y + (y0 + h / 2) * s, str(gt["s"]), s * 0.86, vien=mau or "la", toi_da=16)
-    if nhan:
+    tong = str(gt.get("tong") or "").strip()
+    if tong and pha >= 1:
+        # v102.7: tổng chiều dài lưới (vd "3x + y = 100") gắn ngay dưới hình, thay nhãn bước trùng với người que
+        out += _pill(x, y + (y0 + h + 58) * s, tong, s * 0.86, vien="ket", mau_chu="ket", toi_da=20)
+    elif nhan:
         out += _pill(x, y + (y0 + h + 52) * s, nhan, s, vien=mau or "nhan")
     return '<g data-manh="vuon_chu_nhat_bo_song">' + out + "</g>"
+
+
+# ==============================================================================
+# NHÓM 5 (v102.7): MẢNH THAM SỐ ĐỘNG — THẺ 1..N / NHÓM SỐ DƯ, NHIỀU HỘP NHIỀU MÀU, ĐỒ THỊ TĂNG TRƯỞNG / PARABOL
+# (không bao giờ khóa cứng 9 thẻ cam 1..9; số lượng / màu / nhóm lấy từ đề qua gia_tri)
+# ==============================================================================
+
+_TEN_MAU_THE = {"do": "do", "đỏ": "do", "xanh": "nhan", "xanh_duong": "nhan", "lam": "nhan", "vang": "ket", "vàng": "ket",
+                "la": "la", "xanh_la": "la", "lục": "la", "cam": "cam", "trang": "chu", "trắng": "chu", "tim": "cu", "den": "cu_toi"}
+
+
+def _the_nho(cx, cy, cw, ch, so, s, vien="cam", sang=False, nen=None, mo=1.0):
+    """Một tấm thẻ đánh số: hộp nền đặc (chữ nằm trọn trong hộp -> hợp lệ hộp cát) + số >= 22 px."""
+    nang = 7.0 * s if sang else 0.0
+    x0, y0 = cx - cw / 2.0, cy - ch / 2.0 - nang
+    out = _rect((x0 + 3 * s, y0 + 5 * s + nang), cw, ch, MAU["bong"], rx=7 * s)
+    fill = nen or MAU["nen"]
+    out += _rect((x0, y0), cw, ch, fill, _m("ket" if sang else vien), max(1.8, (3.2 if sang else 2.2) * s), rx=7 * s, fo=0.96 * mo)
+    if so is not None and str(so) != "":
+        txt = str(so)
+        co = max(CO_CHU_SAN, int(round((26 if len(txt) <= 2 else 22) * min(1.25, max(0.9, s)))))
+        out += '<text x="%s" y="%s" fill="%s" font-size="%d" font-weight="800" text-anchor="middle">%s</text>' % (
+            _f(x0 + cw / 2.0), _f(y0 + ch / 2.0 + co * 0.36), MAU["ket"] if sang else MAU["chu"], co, _thoat(txt))
+    return out
+
+
+def ds_the_hien(n):
+    """Danh sách nhãn thẻ cần vẽ cho bộ thẻ 1..n: n <= 12 -> đủ n thẻ; n > 12 -> dải rút gọn 1, 2, 3, …, n."""
+    n = int(n or 0)
+    if n <= 0:
+        return []
+    if n <= 12:
+        return [str(i) for i in range(1, n + 1)]
+    return ["1", "2", "3", "…", str(n)]
+
+
+def day_the_so(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
+    """v102.7: bộ thẻ đánh số 1..N THAM SỐ (thay icon xấp thẻ ghi số lẻ vô nghĩa / 9 thẻ cam khóa cứng).
+
+    gia_tri = {"n": N, "k": số thẻ chọn, "sang": [số được nhấn], "nhom": [[3,6,9],[1,4,7],[2,5,8]],
+               "nhan_nhom": ["Dư 0","Dư 1","Dư 2"], "pha": 0|1, "tren": "pill trên", "rong": bề rộng tối đa}
+      pha 0 (hoặc không có nhom): N <= 12 vẽ đủ N thẻ (hàng <= 6); N > 12 dải 1, 2, 3, …, N + pill "chọn k".
+      pha 1 có nhom: tách thành các cụm nhóm (khung màu + nhãn nhóm) — vd chia hết cho 3 -> Dư 0 | Dư 1 | Dư 2."""
+    s0 = float(scale or 1.0)
+    g = _gt_dict(gia_tri)
+    try:
+        n = max(1, min(999, int(g.get("n") or 9)))
+    except (TypeError, ValueError):
+        n = 9
+    sang = set(str(v) for v in (g.get("sang") or []))
+    nhom = [list(m) for m in (g.get("nhom") or []) if isinstance(m, (list, tuple)) and m][:4]
+    nhan_nhom = list(g.get("nhan_nhom") or [])
+    try:
+        pha = int(g.get("pha", 0) or 0)
+    except (TypeError, ValueError):
+        pha = 0
+    rong_max = float(g.get("rong") or 500.0)
+    vien = mau or "cam"
+    mau_nhom = ["nhan", "la", "ket", "cam"]
+    out = ""
+    if nhom and pha >= 1:
+        # v102.7: mỗi nhóm là MỘT CỘT thẻ dọc (<= 4 thẻ/cột) -> thẻ to gấp ~1,5 lần so với xếp hàng ngang
+        cw, ch, khe, dem = 50.0, 56.0, 8.0, 12.0
+        so_cot_nhom = [(len(m) + 3) // 4 for m in nhom]
+        hang_toi_da = max(min(4, len(m)) for m in nhom)
+        rong_nhom = [k * cw + (k - 1) * khe + 2 * dem for k in so_cot_nhom]
+        hang_nhom = [hang_toi_da] * len(nhom)
+        cach = 30.0
+        tong = sum(rong_nhom) + cach * (len(nhom) - 1)
+        cao_nhom = hang_toi_da * (ch + khe) - khe + 2 * dem
+        s = min(s0, rong_max / max(1.0, tong), float(g.get("cao") or 330.0) / cao_nhom)
+        x_dau = x - tong * s / 2.0
+        for gi, m in enumerate(nhom):
+            mk = mau_nhom[gi % len(mau_nhom)]
+            wg = rong_nhom[gi] * s
+            hg = (hang_nhom[gi] * (ch + khe) - khe + 2 * dem) * s
+            gx0 = x_dau
+            gy0 = y - hg / 2.0 + 8 * s
+            out += _rect((gx0, gy0), wg, hg, MAU["mat"], _m(mk), max(2.0, 2.8 * s), rx=12 * s, fo=0.42)
+            for j, so in enumerate(m):
+                c_, r_ = j // 4, j % 4
+                cx = gx0 + (dem + c_ * (cw + khe) + cw / 2.0) * s
+                cy = gy0 + (dem + r_ * (ch + khe) + ch / 2.0) * s
+                out += _the_nho(cx, cy, cw * s, ch * s, so, s, vien=mk, sang=str(so) in sang)
+            ten = str(nhan_nhom[gi]) if gi < len(nhan_nhom) else "Nhóm %d" % (gi + 1)
+            out += _pill(gx0 + wg / 2.0, gy0 - 24 * s, ten, s * 0.9, vien=mk, mau_chu=mk, toi_da=14)
+            x_dau += wg + cach * s
+    else:
+        nhan_ds = ds_the_hien(n)
+        cw, ch, khe = 50.0, 66.0, 10.0
+        moi_hang = min(6, len(nhan_ds))
+        so_hang = (len(nhan_ds) + moi_hang - 1) // moi_hang
+        tong = moi_hang * cw + (moi_hang - 1) * khe
+        s = min(s0, rong_max / max(1.0, tong))
+        cao = so_hang * ch + (so_hang - 1) * khe
+        for j, so in enumerate(nhan_ds):
+            r_, c_ = j // moi_hang, j % moi_hang
+            hang_n = min(moi_hang, len(nhan_ds) - r_ * moi_hang)
+            x_hang = x - (hang_n * cw + (hang_n - 1) * khe) * s / 2.0
+            cx = x_hang + (c_ * (cw + khe) + cw / 2.0) * s
+            cy = y + (-cao / 2.0 + r_ * (ch + khe) + ch / 2.0) * s
+            if so == "…":
+                for d in (-12, 0, 12):
+                    out += _circle((cx + d * s, cy), 3.6 * s, MAU["chu_mo"])
+                continue
+            out += _the_nho(cx, cy, cw * s, ch * s, so, s, vien=vien, sang=so in sang)
+        try:
+            k = int(g.get("k") or 0)
+        except (TypeError, ValueError):
+            k = 0
+        tren = str(g.get("tren") or "").strip() or (("%d thẻ · chọn %d" % (n, k)) if k else ("%d thẻ: 1 → %d" % (n, n)))
+        out += _pill(x, y - (cao / 2.0 + 40) * s, tren, s * 0.9, vien=vien, mau_chu="chu", toi_da=22)
+    if nhan:
+        out += _pill(x, y + 118 * min(s0, 1.3), nhan, min(s0, 1.2), vien=mau or "nhan")
+    return '<g data-manh="day_the_so">' + out + "</g>"
+
+
+def hop_the_mau(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
+    """v102.7: NHIỀU hộp, mỗi hộp đúng số phần tử từng màu theo đề (vd 3 hộp chứa thẻ đỏ / xanh).
+
+    gia_tri = {"hop": [{"ten": "Hộp 1", "do": 3, "xanh": 2}, ...], "sang": chỉ số hộp đang xét | None,
+               "chon": [chỉ số hộp, "do"] (phần tử được rút nổi lên), "tren": "pill trên"}"""
+    s0 = float(scale or 1.0)
+    g = _gt_dict(gia_tri)
+    hop = [h for h in (g.get("hop") or []) if isinstance(h, dict)][:4] or [{"ten": "Hộp", "do": 2, "xanh": 2}]
+    sang = g.get("sang")
+    chon = g.get("chon") if isinstance(g.get("chon"), (list, tuple)) and len(g.get("chon")) >= 2 else None
+    wb, hb, cach = 116.0, 104.0, 26.0
+    tong = len(hop) * wb + (len(hop) - 1) * cach
+    s = min(s0, float(g.get("rong") or 500.0) / tong)
+    x_dau = x - tong * s / 2.0
+    out = ""
+    for hi, h in enumerate(hop):
+        bx0 = x_dau + hi * (wb + cach) * s
+        by0 = y - hb * s / 2.0 + 10 * s
+        dang = sang is not None and int(sang) == hi
+        vien = "ket" if dang else (mau or "nhan")
+        # thân hộp mở nắp 2.5D: đáy + 2 thành + miệng (không dùng polygon lớn -> nhãn không bị coi là đè hình)
+        out += _rect((bx0 + 4 * s, by0 + 8 * s), wb * s, hb * s, MAU["bong"], rx=10 * s)
+        out += _rect((bx0, by0), wb * s, hb * s, MAU["mat_toi"], _m(vien), max(2.0, (3.2 if dang else 2.4) * s), rx=10 * s, fo=0.9)
+        out += _line((bx0 + 8 * s, by0), (bx0 + 18 * s, by0 - 12 * s), _m(vien), max(1.6, 2.2 * s))
+        out += _line((bx0 + wb * s - 8 * s, by0), (bx0 + wb * s + 2 * s, by0 - 12 * s), _m(vien), max(1.6, 2.2 * s))
+        out += _line((bx0 + 18 * s, by0 - 12 * s), (bx0 + wb * s + 2 * s, by0 - 12 * s), _m(vien), max(1.6, 2.2 * s), mo=0.7)
+        pt = []
+        for k, v in h.items():
+            if k in ("ten", "nhan"):
+                continue
+            try:
+                so = max(0, int(v))
+            except (TypeError, ValueError):
+                continue
+            pt.extend([_TEN_MAU_THE.get(str(k).lower(), "cam")] * so)
+        hien = pt[:8]
+        for j, mk in enumerate(hien):
+            r_, c_ = j // 4, j % 4
+            tx = bx0 + (12 + c_ * 24) * s
+            ty = by0 + hb * s - (40 + r_ * 38) * s
+            noi = chon is not None and int(chon[0]) == hi and _TEN_MAU_THE.get(str(chon[1]).lower(), "") == mk and j == pt.index(mk)
+            out += _rect((tx, ty - (14 * s if noi else 0)), 18 * s, 30 * s, _m(mk), MAU["chu"] if noi else MAU["nen"], max(1.0, (2.4 if noi else 1.2) * s), rx=3 * s)
+        if len(pt) > 8:
+            out += _pill(bx0 + wb * s / 2.0, by0 + 22 * s, "×%d" % len(pt), s * 0.8, vien=vien, toi_da=5)
+        ten = str(h.get("ten") or "Hộp %d" % (hi + 1))
+        out += _pill(bx0 + wb * s / 2.0, by0 + hb * s + 26 * s, ten, s * 0.86, vien=vien, mau_chu="ket" if dang else "chu", toi_da=10)
+    tren = str(g.get("tren") or "").strip()
+    if tren:
+        out += _pill(x, y - (hb / 2.0 + 44) * s, tren, s * 0.9, vien=mau or "nhan", toi_da=22)
+    if nhan:
+        out += _pill(x, y + 128 * min(s0, 1.2), nhan, min(s0, 1.2), vien=mau or "nhan")
+    return '<g data-manh="hop_the_mau">' + out + "</g>"
+
+
+def do_thi_tang_truong(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
+    """v102.7: đồ thị biến đổi theo bước (thay icon túi tiền / biểu đồ cột đứng yên).
+
+    gia_tri = {"kieu": "parabol" (tối ưu, có đỉnh cực trị) | "mu" (tăng trưởng mũ / lãi kép / cấp số nhân) | "cot" (cột kỳ hạn),
+               "pha": 0..3, "dinh": "x = 50/3" (nhãn đỉnh), "gia_tri": "S max ≈ 416,67", "truc": ["x", "S"], "so_cot": 2..6}
+      pha 0: trục + đường mờ nét đứt | pha 1: đường liền | pha 2: điểm cực trị / điểm cuối + gióng | pha 3: chốt giá trị."""
+    s = float(scale or 1.0)
+    p = lambda dx, dy: _pt(x, y, dx, dy, s)
+    g = _gt_dict(gia_tri)
+    kieu = str(g.get("kieu") or "parabol")
+    try:
+        pha = max(0, min(3, int(g.get("pha", 1) or 0)))
+    except (TypeError, ValueError):
+        pha = 1
+    truc = list(g.get("truc") or ["x", "y"])[:2] + ["", ""]
+    mc = _m(mau, "nhan")
+    w = max(2.4, 3.4 * s)
+    X0, X1, Y0, Y1 = -100.0, 100.0, 54.0, -62.0     # gốc trục (X0, Y0); đỉnh trục (X1, Y1)
+    out = _rect(p(X0 - 22, Y1 - 18), (X1 - X0 + 44) * s, (Y0 - Y1 + 40) * s, MAU["nen"], MAU["cu_toi"], max(1.2, 1.6 * s), rx=12 * s, fo=0.55)
+    for gy in (-30.0, 0.0, 28.0):
+        out += _line(p(X0, gy), p(X1, gy), MAU["cu_toi"], max(1.0, 1.2 * s), mo=0.6)
+    out += _mui_ten(p(X0, Y0), p(X1 + 8, Y0), MAU["chu_mo"], max(1.6, 2.2 * s), 8 * s)
+    out += _mui_ten(p(X0, Y0), p(X0, Y1 - 8), MAU["chu_mo"], max(1.6, 2.2 * s), 8 * s)
+    if truc[0]:
+        out += _pill(p(X1 + 14, Y0)[0], p(X1, Y0 + 26)[1], truc[0], s * 0.78, vien="cu", toi_da=4)
+    if truc[1]:
+        out += _pill(p(X0 - 2, Y1)[0], p(X0, Y1 - 28)[1], truc[1], s * 0.78, vien="cu", toi_da=4)
+    dut = ' stroke-dasharray="8 7" stroke-opacity="0.6"' if pha == 0 else ""
+    diem_nhan = None
+    if kieu == "cot":
+        try:
+            so_cot = max(2, min(6, int(g.get("so_cot") or (2 + pha))))
+        except (TypeError, ValueError):
+            so_cot = 2 + pha
+        buoc_x = (X1 - X0 - 20) / 6.0
+        bw = buoc_x * 0.62
+        for k in range(so_cot):
+            hk = 22.0 * (1.32 ** k)
+            bx = X0 + 14 + k * buoc_x
+            cuoi = k == so_cot - 1
+            out += _rect(p(bx, Y0 - hk), bw * s, hk * s, MAU["ket"] if (cuoi and pha >= 2) else mc, MAU["chu"], max(1.0, 1.4 * s), rx=3 * s, fo=0.85)
+        pts = [p(X0 + 14 + k * buoc_x + bw / 2.0, Y0 - 22.0 * (1.32 ** k) - 8) for k in range(so_cot)]
+        out += '<polyline points="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"/>' % (
+            _pts_str(pts), MAU["ket"], _f(max(2.0, 2.6 * s)))
+        diem_nhan = pts[-1]
+    elif kieu == "mu":
+        pts = [p(X0 + 4 + k * 9.6, Y0 - 6 - 100.0 * (math.exp(2.3 * k / 20.0) - 1) / (math.exp(2.3) - 1)) for k in range(21)]
+        out += '<polyline points="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"%s/>' % (
+            _pts_str(pts), mc, _f(w), dut)
+        diem_nhan = pts[-1]
+    else:
+        # một cung Q duy nhất: đỉnh (t = 0,5) nằm đúng (0, Yv) -> điểm điều khiển y = 2·Yv − y_chân (không còn 2 bướu)
+        y_chan, y_dinh = Y0 - 4, Y1 + 6
+        A, B = p(X0 + 10, y_chan), p(X1 - 10, y_chan)
+        C = p(0, 2 * y_dinh - y_chan)
+        out += '<path d="M %s %s Q %s %s %s %s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round"%s/>' % (
+            _f(A[0]), _f(A[1]), _f(C[0]), _f(C[1]), _f(B[0]), _f(B[1]), mc, _f(w), dut)
+        diem_nhan = p(0, y_dinh)
+    if pha >= 2 and diem_nhan:
+        out += _line(diem_nhan, (diem_nhan[0], p(0, Y0)[1]), MAU["ket"], max(1.4, 2.0 * s), dut=True, mo=0.85)
+        out += _line(diem_nhan, (p(X0, 0)[0], diem_nhan[1]), MAU["ket"], max(1.4, 2.0 * s), dut=True, mo=0.85)
+        out += _circle(diem_nhan, 9 * s, MAU["ket"], "none", fo=0.25)
+        out += _circle(diem_nhan, 5.5 * s, MAU["ket"], MAU["nen"], max(1.2, 1.6 * s))
+        dinh = str(g.get("dinh") or "").strip()
+        if dinh:
+            out += _pill(diem_nhan[0], p(0, Y0 + 28)[1], dinh, s * 0.82, vien="ket", mau_chu="ket", toi_da=14)
+    gt3 = str(g.get("gia_tri") or "").strip()
+    if pha >= 3 and gt3 and diem_nhan:
+        out += _pill(diem_nhan[0] - (60 * s if kieu != "parabol" else 0), diem_nhan[1] - 30 * s, gt3, s * 0.86, vien="la", mau_chu="la", toi_da=18)
+    if nhan:
+        out += _pill(x, y + 116 * s, nhan, s, vien=mau or "nhan")
+    return '<g data-manh="do_thi_tang_truong">' + out + "</g>"
 
 
 # ==============================================================================
@@ -1198,7 +1477,11 @@ KHO_MANH = {
     "o_quy_tac_nhan": o_quy_tac_nhan,
     # v102.6: vườn chữ nhật nhìn từ trên (rào vườn / chia đất / sát bờ sông) — thay khối hộp 3D sai ngữ nghĩa
     "vuon_chu_nhat_bo_song": vuon_chu_nhat_bo_song,
+    # v102.7: mảnh tham số động (thẻ 1..N / nhóm số dư, nhiều hộp nhiều màu, đồ thị tăng trưởng / parabol cực trị)
+    "day_the_so": day_the_so,
+    "hop_the_mau": hop_the_mau,
+    "do_thi_tang_truong": do_thi_tang_truong,
 }
 
 # v102.3: mảnh mở rộng — trải phẳng khối (trụ / nón / hộp) & dãy ô quy tắc nhân (bốc thẻ, ngày sinh)
-MANH_MO_RONG = ("tru_trai_phang", "o_quy_tac_nhan", "vuon_chu_nhat_bo_song")
+MANH_MO_RONG = ("tru_trai_phang", "o_quy_tac_nhan", "vuon_chu_nhat_bo_song", "day_the_so", "hop_the_mau", "do_thi_tang_truong")

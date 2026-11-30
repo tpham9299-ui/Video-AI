@@ -60,7 +60,8 @@ Y_BUOC = 6.35
 # Mở rộng tối đa vùng hình học ở chính giữa màn hình (không hiện thẻ ĐỀ BÀI chữ dài)
 # v102.6: lớp Manim ghép đè lên vỏ KhungHinhHoc 4 tầng -> hình CHỈ được nằm trong Tầng 2 (px y 412..1054). Đáy cũ -2,04
 # (y ≈ 1205 px) lấn vào thẻ T3: nhãn đỉnh đáy (vd "C") đè badge "BƯỚC 01..04 / KẾT LUẬN". Đáy mới -0,70 (y ≈ 1044 px).
-HINH_TREN, HINH_DUOI, HINH_RONG = 4.45, -0.70, 8.85
+# v102.7: thu tiếp đáy lên -0,15 (y ≈ 978 px) + rộng 8,5 khớp đệm đáy 64 px của KhungHinhHoc (nhãn đáy không chạm badge BƯỚC)
+HINH_TREN, HINH_DUOI, HINH_RONG = 4.45, -0.15, 8.5
 CT_TREN, CT_DUOI, CT_RONG = -2.13, -4.20, 8.4
 # v102.6: Tầng 3 (thẻ bước giải) do DUY NHẤT KhungHinhHoc (Remotion) dựng -> Manim KHÔNG vẽ ô / dòng công thức nữa
 # (trước đây ô nền NEN_THE + dòng công thức Manim chồng lên thẻ T3 từ Bước 2 tới Thử lại, và dòng cuối còn treo đè Outro).

@@ -20,6 +20,9 @@ import type {BuocGiai, DuKienGhim, MocCau, TheGiai} from '../khung4tang/kieu';
 import type {HinhPhang2DPreview, HinhPhangDongGiai} from '../types';
 import {DongCoSfx, type SuKienSfxVao} from '../amthanh/DongCoSfx';
 
+// v102.7: đệm an toàn ở đáy Tầng 2 Hình học (px) — khớp manim_hinh.HINH_DUOI / HinhPhangChuan.VUNG_T2 (đáy hình <= ~990 px)
+export const DEM_DAY_T2_HH = 64;
+
 export type CheDoHinhHoc = 'HINH_PHANG' | 'HINH_KHONG_GIAN';
 
 export type ChipKetQua = {
@@ -1537,6 +1540,7 @@ export const KhungHinhHoc: React.FC<KhungHinhHocProps> = (p) => {
   // Phân bổ khoảng thở thoáng riêng cho Hình học trong SAFE_ZONE_TIKTOK (y: 212..1574):
   // T1 khóa 182px (212..394) | đệm 18px | T2 642px (412..1054) | đệm 20px | T3 gọn (1074..1466) | T4 (1472..1574)
   const hT1 = 182;
+  // (DEM_DAY_T2_HH khai báo ở cấp mô-đun: 64 px đệm đáy T2 dành riêng cho nhãn đỉnh dưới cùng)
   const yT2Goc = bc.t1.y + hT1 + 18; // 412
   const hT2 = 642; // 412..1054
   const yT3 = yT2Goc + hT2 + 20; // 1074
@@ -1674,14 +1678,16 @@ export const KhungHinhHoc: React.FC<KhungHinhHocProps> = (p) => {
         ) : null}
 
         {/* Khối sân khấu hình học với chuyển động vi mô Visual Beat (scale 1.00 -> 1.032) */}
-        <div style={{position: 'absolute', inset: 0, background: 'transparent', scale: zoomBeat.toFixed(4), transformOrigin: '50% 50%'}}>
+        {/* v102.7: vùng vẽ hình co lại + neo lên trên, chừa DEM_DAY_T2_HH px đệm đáy -> đỉnh dưới cùng (vd "C", "M") và nhãn của nó
+            không bao giờ chạm badge "BƯỚC 01..04 / KẾT LUẬN" ở đầu T3 (Collision Gate: HINH_DE_NHAN_BUOC) */}
+        <div data-vung-ve-hh style={{position: 'absolute', left: 0, right: 0, top: 0, height: hT2 - DEM_DAY_T2_HH, background: 'transparent', scale: zoomBeat.toFixed(4), transformOrigin: '50% 40%'}}>
           {p.khongGian ? (
             <div style={{position: 'absolute', inset: 0, background: 'transparent'}}>
-              <SanKhauKhongGian kg={p.khongGian} t={t} rong={bc.rong} cao={hT2} lechMay={lechMay} />
+              <SanKhauKhongGian kg={p.khongGian} t={t} rong={bc.rong} cao={hT2 - DEM_DAY_T2_HH} lechMay={lechMay} />
             </div>
           ) : null}
           {!p.khongGian && !p.children && p.hinh2d ? (
-            <XemTruocHinhPhang2D hinh={p.hinh2d} t={t} rong={bc.rong} cao={hT2} mauNhan={mauNhan} />
+            <XemTruocHinhPhang2D hinh={p.hinh2d} t={t} rong={bc.rong} cao={hT2 - DEM_DAY_T2_HH} mauNhan={mauNhan} />
           ) : null}
           {p.children ? (
             <div style={{position: 'absolute', inset: 0, background: 'transparent'}}>{p.children}</div>

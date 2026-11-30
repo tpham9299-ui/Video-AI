@@ -1899,14 +1899,25 @@ function danhSachTheTuDe_(de) {
       for (var k = a; k <= b; k++) ds.push(String(k));
       return { n: ds.length, ds: ds, nhan: ds.length + ' tấm thẻ (' + a + ' → ' + b + ')' };
     } else if (b > a) {
-      return { n: 7, ds: [String(a), String(a + 1), String(a + 2), '…', String(b - 1), String(b)], nhan: (b - a + 1) + ' tấm thẻ (' + a + ' → ' + b + ')' };
+      // v102.7: dải rút gọn a, a+1, a+2, …, b (n = số ô thật sự vẽ, khớp kho_manh_svg.ds_the_hien)
+      var dsRg = [String(a), String(a + 1), String(a + 2), '…', String(b)];
+      return { n: dsRg.length, ds: dsRg, nhan: (b - a + 1) + ' tấm thẻ (' + a + ' → ' + b + ')' };
     }
   }
+  // v102.7: "1, 2, ..., 365" cũng là bộ thẻ 1..N
+  var mLiet = /\b1\s*,\s*2\s*,\s*(?:3\s*,\s*)?(?:\.\.\.|…)\s*,?\s*(\d{1,4})/.exec(s);
+  if (mLiet) return danhSachTheTuDe_('từ 1 đến ' + mLiet[1]);
   var mSo = /(\d+)\s*(?:tấm\s+|chiếc\s+)?thẻ/i.exec(s);
-  var n0 = mSo ? Math.min(12, Math.max(3, Number(mSo[1]))) : 9;
+  if (!mSo) {
+    // v102.7: đề không nêu số thẻ -> KHÔNG gán cứng 9 thẻ cam 1..9; dùng dải ký hiệu 1, 2, …, n
+    return { n: 4, ds: ['1', '2', '…', 'n'], nhan: 'các tấm thẻ đánh số' };
+  }
+  var nDe = Number(mSo[1]);
+  if (nDe > 12) return danhSachTheTuDe_('từ 1 đến ' + nDe);
+  var n0 = Math.max(2, nDe);
   var ds0 = [];
   for (var j = 1; j <= n0; j++) ds0.push(String(j));
-  return { n: n0, ds: ds0, nhan: (mSo ? mSo[1] : n0) + ' tấm thẻ (1 → ' + (mSo ? mSo[1] : n0) + ')' };
+  return { n: n0, ds: ds0, nhan: nDe + ' tấm thẻ (1 → ' + nDe + ')' };
 }
 // v102.6 (VD261130-005712-0): "3 hộp chứa thẻ đỏ và xanh" -> CẤM gán cứng 9 thẻ 1..9 (the_de_2): dựng thẻ theo MÀU / HỘP của đề
 var MAU_THE_ = {'đỏ': 'do', 'xanh': 'xanh_duong', 'vàng': 'vang', 'trắng': 'trang', 'đen': 'den', 'tím': 'tim', 'hồng': 'hong', 'cam': 'cam'};

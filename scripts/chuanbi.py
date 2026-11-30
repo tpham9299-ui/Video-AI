@@ -3759,31 +3759,18 @@ def main():
         # v102.3: ô ghim đúng biến, xấp xỉ đáp án lớn, không lộ đáp án trước bước Tính toán, thẻ "thay số = kết quả"
         for _s in router.chuan_hoa_su_pham_kb(kb):
             print("v102.3 sư phạm:", _s)
-    # v102.3: Xác suất dạng ngày sinh / bốc thẻ k lượt có hoàn lại (1..N, N lớn) -> T2 là dãy ô quy tắc nhân đổi theo từng bước
-    # (trước đây suy ra lưới thẻ "chọn 2 trong 40" + n(Ω) = C²₄₀ sai đề, 2 icon đứng yên suốt video).
-    _k4_xs = kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {}
-    if str(kb.get("mon") or "").upper() == "XAC_SUAT" and not ((_k4_xs.get("tu_sinh") or {}).get("ma")):
-        try:
-            import du_phong_t2
-            if du_phong_t2.chon_manh_du_phong(kb).get("manh") == "o_quy_tac_nhan":
-                _kq_qtn = du_phong_t2.cuu_kb_t2(kb)
-                print("v102.3 T2 Xác suất: dãy ô quy tắc nhân (%d lớp, 0 API)" % _kq_qtn.get("so_lop", 0))
-        except Exception as _e_qtn:   # noqa: BLE001
-            print("⚠ v102.3 dãy ô quy tắc nhân lỗi:", str(_e_qtn)[:160])
-    # v102.6 (TT261130-002750-0): bài rào vườn / chia đất / sát bờ sông mà T2 là khối hộp 3D (hinh_hop / khuôn gập hộp, cắt khối)
-    # -> CẤM: thay bằng sơ đồ vườn chữ nhật 2D nhìn từ trên (kho_manh_svg.vuon_chu_nhat_bo_song, 0 API).
-    if str(kb.get("mon") or "").upper() == "THUC_TE" and not ((_k4_xs.get("tu_sinh") or {}).get("ma")):
-        try:
-            import du_phong_t2
-            _c3_v = _k4_xs.get("canh_3d_vector") if isinstance(_k4_xs.get("canh_3d_vector"), dict) else {}
-            _co_hop_3d = str(_c3_v.get("khuon") or "") in ("tam_bia_gap_hop", "mat_phang_cat_khoi") or any(
-                isinstance(d, dict) and d.get("loai") == "hinh_hop" for d in (_c3_v.get("doi_tuong") or []))
-            _sk_v = _k4_xs.get("san_khau") if isinstance(_k4_xs.get("san_khau"), dict) else {}
-            if du_phong_t2.la_de_vuon_rao(kb.get("de_bai")) and (_co_hop_3d or not (_c3_v or _sk_v)):
-                _kq_vuon = du_phong_t2.cuu_kb_t2(kb)
-                print("v102.6 T2 Thực tế: rào vườn -> sơ đồ vườn chữ nhật 2D (%s, %d lớp, 0 API)" % (_kq_vuon.get("manh"), _kq_vuon.get("so_lop", 0)))
-        except Exception as _e_vuon:   # noqa: BLE001
-            print("⚠ v102.6 sơ đồ vườn 2D lỗi:", str(_e_vuon)[:160])
+    # v102.7 Stage-Topic Alignment Guard (gộp chốt v102.3 ngày sinh + v102.6 rào vườn): đối chiếu đề <-> sân khấu T2 trước Pre-flight.
+    # Xung đột rõ (xe không có trong đề, khối hộp 3D cho đề vườn 2D, lệch số thẻ / số hộp) hoặc dạng có mảnh động chuyên biệt mà
+    # T2 chỉ là khuôn chung -> TỰ SỬA tại chỗ (0 API, không chặn bài, không ảnh hưởng sản lượng BP2).
+    try:
+        import khop_hinh_de
+        _kq_khop = khop_hinh_de.canh_gac_khop_hinh(kb)
+        for _s in _kq_khop.get("sua") or []:
+            print("v102.7 khớp hình–đề:", _s)
+        if _kq_khop.get("xung_dot") and not _kq_khop.get("sua"):
+            print("⚠ v102.7 khớp hình–đề còn:", ", ".join(_kq_khop["xung_dot"]))
+    except Exception as _e_khop:   # noqa: BLE001
+        print("⚠ v102.7 khớp hình–đề lỗi:", str(_e_khop)[:160])
     # Cổng lọc sớm (Pre-flight Gate) trước TTS / bundle / render — chỉ áp dụng Khung4Tang ngắn (THUC_TE / XAC_SUAT),
     # tự bỏ qua HINH_PHANG, HINH_KHONG_GIAN và video -10P.
     khuon_goi_y = (suy_khuon(kb) or {}).get("khuon") or ""

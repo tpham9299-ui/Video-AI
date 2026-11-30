@@ -1,0 +1,239 @@
+{
+ "id": "HH261130-V1027-TT",
+ "lop": "9",
+ "mon": "HINH_PHANG",
+ "luong": "hinh_hoc_thuan",
+ "giong": "Charon",
+ "gioi_tinh_giong": "nam",
+ "chu_de_ngan": "TIẾP TUYẾN",
+ "tieu_de": "Hai tiếp tuyến cắt nhau",
+ "hook": "Vì sao bốn điểm M, A, O, B cùng nằm trên một đường tròn?",
+ "hook_chu": "MAOB nội tiếp ?",
+ "de_cho": [
+  "Đường tròn (O), M nằm ngoài (O)",
+  "Tiếp tuyến MA, MB (A, B là tiếp điểm)"
+ ],
+ "can_tim": "Chứng minh tứ giác MAOB nội tiếp",
+ "du_kien": [],
+ "dap_an": "CM",
+ "dap_an_cuoi": "CM",
+ "bai_hoc_rut_ra": [
+  "Tiếp tuyến vuông góc bán kính tại tiếp điểm",
+  "Hai góc đối bù nhau thì tứ giác nội tiếp"
+ ],
+ "de_bai": "Từ điểm M nằm ngoài đường tròn (O), kẻ hai tiếp tuyến MA, MB với đường tròn (A, B là tiếp điểm). Chứng minh tứ giác MAOB nội tiếp.",
+ "hinh_phang_chuan": {
+  "phien_ban": 1,
+  "cap_lop": "lop_9",
+  "nhan_lop": "TOÁN 9",
+  "chuyen_muc": "HÌNH HỌC",
+  "phu_de": "Ôn thi Tuyển sinh 10",
+  "dieu_kien": [],
+  "de_rut_gon": [
+   {
+    "tex": "M \\text{ nằm ngoài } (O)",
+    "khi_noi": "Từ điểm M"
+   },
+   {
+    "tex": "\\text{Tiếp tuyến } MA,\\ MB",
+    "khi_noi": "kẻ hai tiếp tuyến"
+   }
+  ],
+  "phep_dung": [
+   {
+    "id": "d1",
+    "loai": "duong_tron",
+    "tam": "O",
+    "khi_noi": "đường tròn (O)"
+   },
+   {
+    "id": "d2",
+    "loai": "diem_ngoai",
+    "ten": "M",
+    "duong_tron": "(O)",
+    "tham_so": {
+     "goc": -90,
+     "kc": 2.2
+    },
+    "khi_noi": "Từ điểm M"
+   },
+   {
+    "id": "d3",
+    "loai": "tiep_tuyen",
+    "tu": "M",
+    "duong_tron": "(O)",
+    "ten_tiep_diem": [
+     "A",
+     "B"
+    ],
+    "khi_noi": "kẻ hai tiếp tuyến"
+   },
+   {
+    "id": "d4",
+    "loai": "doan_noi",
+    "doan": "OA",
+    "khi_noi": "bán kính OA"
+   },
+   {
+    "id": "d5",
+    "loai": "doan_noi",
+    "doan": "OB",
+    "khi_noi": "và OB"
+   }
+  ],
+  "muc_tieu": {
+   "tex": "MAOB \\text{ nội tiếp}",
+   "khi_noi": "Chứng minh tứ giác",
+   "to_do": [
+    "M",
+    "A",
+    "O",
+    "B"
+   ],
+   "menh_de": {
+    "loai": "dong_vien",
+    "diem": [
+     "M",
+     "A",
+     "O",
+     "B"
+    ]
+   }
+  },
+  "trang_chung_minh": [
+   {
+    "tieu_de": "Tiếp tuyến vuông góc bán kính",
+    "dong": [
+     {
+      "khi_noi": "Góc OAM",
+      "tex": "\\mvang{\\angle OAM} = 90^\\circ",
+      "menh_de": [
+       {
+        "loai": "goc_so_do",
+        "goc": "OAM",
+        "do": 90
+       }
+      ],
+      "hanh_dong_hinh": [
+       {
+        "loai": "ky_hieu_vuong",
+        "goc": "OAM",
+        "mau": "vang"
+       }
+      ]
+     },
+     {
+      "khi_noi": "Góc OBM",
+      "tex": "\\mvang{\\angle OBM} = 90^\\circ",
+      "menh_de": [
+       {
+        "loai": "goc_so_do",
+        "goc": "OBM",
+        "do": 90
+       }
+      ],
+      "hanh_dong_hinh": [
+       {
+        "loai": "ky_hieu_vuong",
+        "goc": "OBM",
+        "mau": "vang"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tieu_de": "Kết luận",
+    "dong": [
+     {
+      "khi_noi": "Tổng hai góc đối",
+      "tex": "\\angle OAM + \\angle OBM = 180^\\circ"
+     },
+     {
+      "khi_noi": "Vậy tứ giác MAOB",
+      "tex": "\\Rightarrow MAOB \\text{ nội tiếp}",
+      "menh_de": [
+       {
+        "loai": "dong_vien",
+        "diem": [
+         "M",
+         "A",
+         "O",
+         "B"
+        ]
+       }
+      ],
+      "hanh_dong_hinh": [
+       {
+        "loai": "to_da_giac",
+        "dinh": [
+         "M",
+         "A",
+         "O",
+         "B"
+        ],
+        "mau": "ngoc"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "canh": [
+  {
+   "so": 1,
+   "loai": "mo_dau",
+   "tieu_de_canh": "Đề bài",
+   "giu_san_khau": false,
+   "giong_doc": "hào hứng",
+   "loi_thoai": "Hai tiếp tuyến cắt nhau, vì sao bốn điểm M, A, O, B cùng nằm trên một đường tròn?",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 2,
+   "loai": "de_bai",
+   "tieu_de_canh": "Đề bài",
+   "giu_san_khau": true,
+   "giong_doc": "rõ ràng",
+   "loi_thoai": "Từ điểm M nằm ngoài đường tròn tâm O, kẻ hai tiếp tuyến MA và MB, với A, B là tiếp điểm.",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 3,
+   "loai": "tinh_toan",
+   "tieu_de_canh": "Tiếp tuyến vuông góc bán kính",
+   "giu_san_khau": true,
+   "giong_doc": "rõ ràng",
+   "loi_thoai": "Góc OAM bằng chín mươi độ vì tiếp tuyến vuông góc bán kính. Góc OBM cũng bằng chín mươi độ.",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 4,
+   "loai": "tinh_toan",
+   "tieu_de_canh": "Kết luận",
+   "giu_san_khau": true,
+   "giong_doc": "rõ ràng",
+   "loi_thoai": "Tổng hai góc đối bằng một trăm tám mươi độ. Vậy tứ giác MAOB nội tiếp.",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 5,
+   "loai": "dap_an",
+   "tieu_de_canh": "Đáp án",
+   "giu_san_khau": true,
+   "giong_doc": "chắc chắn",
+   "loi_thoai": "Kết luận: tứ giác MAOB nội tiếp đường tròn đường kính MO.",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 6,
+   "loai": "bai_hoc",
+   "tieu_de_canh": "Bài học",
+   "giu_san_khau": true,
+   "giong_doc": "ấm áp",
+   "loi_thoai": "Nhớ nhé: tiếp tuyến luôn vuông góc bán kính tại tiếp điểm.",
+   "noi_dung_man_hinh": []
+  }
+ ]
+}
