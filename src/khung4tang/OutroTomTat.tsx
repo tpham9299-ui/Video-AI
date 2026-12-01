@@ -20,6 +20,7 @@ import {SanKhauKhongGian} from '../khonggian/SanKhauKhongGian';
 import type {KhongGianVao} from '../khonggian/kieu';
 import type {SanKhau2DVao} from '../sankhau2d/kieu';
 import {SanKhauTuSinh, type TuSinhVao} from '../sankhau2d/SanKhauTuSinh';
+import {SanKhauDong} from '../sankhau2d/SanKhauDong';
 import {NenKhiQuyen, THEME_DEEP_SPACE_BLUEPRINT} from './NenKhiQuyen';
 import {layTheme, THEME_V99, type TenTheme} from './nen_v99';
 import {BAT_CTA_THONG_MINH_OUTRO} from './cauHinhTinhChinh';
@@ -54,6 +55,31 @@ export function chuanNhanTomTat(raw: string): string {
     s = next;
   }
   return s;
+}
+
+// v103 Phần 2 (video_1/video_2: "Tính xác suất biến" bị cắt): chọn cỡ chữ để nhãn tóm tắt nằm TRỌN trong `maxDong` dòng theo
+// biên từ (mô phỏng xuống dòng bằng bề rộng ước lượng 0,56 × cỡ chữ của Be Vietnam đậm). Không bao giờ cắt giữa từ; chỉ khi ở
+// cỡ nhỏ nhất vẫn quá dài mới bỏ bớt TỪ cuối (rồi dọn từ treo bằng chuanNhanTomTat).
+export function soDongNhan(s: string, co: number, rong: number): number {
+  const tu = String(s || '').split(/\s+/).filter(Boolean);
+  const toiDa = Math.max(1, rong / (co * 0.56));
+  let dong = 1, dai = 0;
+  for (const w of tu) {
+    const l = [...w].length;
+    if (dai && dai + 1 + l > toiDa) { dong++; dai = l; } else dai += (dai ? 1 : 0) + l;
+    if (l > toiDa) dong += Math.ceil(l / toiDa) - 1;
+  }
+  return dong;
+}
+export function vuaNhanTomTat(raw: string, rong: number, maxDong = 2, cacCo = [30, 28, 26, 24, 22, 20, 19]): {s: string; co: number; dong: number} {
+  let s = chuanNhanTomTat(raw);
+  for (const co of cacCo) {
+    const d = soDongNhan(s, co, rong);
+    if (d <= maxDong) return {s, co, dong: d};
+  }
+  const co = cacCo[cacCo.length - 1];
+  while (s.split(' ').length > 1 && soDongNhan(s, co, rong) > maxDong) s = chuanNhanTomTat(s.split(' ').slice(0, -1).join(' '));
+  return {s, co, dong: soDongNhan(s, co, rong)};
 }
 
 // v102.3: đã gỡ nút đỏ CTA (IconCta) khỏi mọi nhánh Outro; prop `cta` giữ để tương thích props cũ.
@@ -134,7 +160,8 @@ export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: stri
       {chon ? (
         <div data-vung="outro_san" data-outro-san-khau={chon} style={{position: 'absolute', left: 0, top: V.san.y, width: RONG_ND_V93, height: caoSan, overflow: 'hidden', opacity: giuHinh ? 1 : vao(0.3, 0.6)}}>
           {/* v102.6: Outro giữ trạng thái của bước ĐÁP ÁN (người que "Đáp án!"), không kẹt ở lớp cuối "Thử lại" */}
-          {chon === 'tu_sinh' && tuSinh ? <SanKhauTuSinh ts={tuSinh} t={tTuSinh ?? tCuoi + 30 + t} fps={fps} rong={RONG_ND_V93} cao={caoSan} /> : null}
+          {chon === 'tu_sinh' && tuSinh?.dacTa?.phan_tu?.length ? <SanKhauDong dac={tuSinh.dacTa} t={tTuSinh ?? tCuoi + 30} fps={fps} rong={RONG_ND_V93} cao={caoSan} khung={false} dem={18} /> : null}
+          {chon === 'tu_sinh' && tuSinh && !tuSinh.dacTa?.phan_tu?.length ? <SanKhauTuSinh ts={tuSinh} t={tTuSinh ?? tCuoi + 30 + t} fps={fps} rong={RONG_ND_V93} cao={caoSan} /> : null}
           {chon === 'khong_gian' && khongGian ? <SanKhauKhongGian kg={khongGian} t={tCuoi} rong={RONG_ND_V93} cao={caoSan} lechMay={{k: 0.92}} /> : null}
           {chon === 'san_khau' && sanKhau ? (
             <div style={{position: 'absolute', left: 0, top: 0, width: RONG_ND_V93, height: 648, transform: `scale(${caoSan / 648})`, transformOrigin: 'center top', marginLeft: 0}}>
@@ -194,6 +221,8 @@ export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: stri
         const a = vao(tDong(k));
         const mau = MAU_3DV[d.mau || (laHinhPhangOutro ? (['cyan', 'vang', 'ngoc'] as const)[k] : (['cyan', 'vang', 'hong'] as const)[k])] || MAU_3DV.cyan;
         const nhanSach = chuanNhanTomTat(d.chien_thuat);
+        const rongNhan = giuHinh && nhanSach.length < 12 ? 194 : d.cong_thuc ? 268 : RONG_ND_V93 - 140;
+        const vua = vuaNhanTomTat(nhanSach, rongNhan - 4, 2);
         return (
           <div key={k} data-tom-tat data-va-cham="outro_tom_tat" style={{position: 'absolute', left: 0, right: 0, top: yDong + k * (hDong + cachDong), height: hDong, display: 'flex', flexDirection: laHinhPhangOutro ? 'column' : 'row', justifyContent: laHinhPhangOutro ? 'center' : 'flex-start', alignItems: laHinhPhangOutro ? 'flex-start' : 'center', gap: laHinhPhangOutro ? 10 : 22,
             padding: laHinhPhangOutro ? '16px 26px 16px 32px' : '0 26px', borderRadius: 20,
@@ -216,12 +245,12 @@ export const OutroTomTat: React.FC<{mon?: string; giuHinh?: boolean; dapAn: stri
             ) : (
               <>
                 <span style={{width: 54, height: 54, flexShrink: 0, borderRadius: 27, background: mau, color: NEN, fontWeight: 900, fontSize: 28, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>{k + 1}</span>
-                {/* v99.1: nhãn dài xuống tối đa 2 dòng gọn (không cắt "..."): <= 14 ký tự 30 px một dòng, dài hơn 26 px hai dòng */}
-                {/* v102.6: nhãn > 28 ký tự co 22 px (2 dòng vẫn trọn chữ, không cắt "Tìm giá trị lớn") */}
-                <span style={{width: giuHinh && nhanSach.length < 12 ? 194 : 268, flexShrink: 0, color: mau, fontWeight: 800, fontSize: nhanSach.length > 26 ? 22 : nhanSach.length > 14 ? 26 : 30, lineHeight: 1.15,
-                  whiteSpace: nhanSach.length > 14 ? 'normal' : 'nowrap', textWrap: 'balance', overflow: 'hidden', maxHeight: 2 * 1.18 * 30}}><ChuTron s={nhanSach} co={nhanSach.length > 26 ? 22 : nhanSach.length > 14 ? 26 : 30} mau={mau} dam={800} /></span>
+                {/* v103 Phần 2: nhãn tự co cỡ (30 → 19 px) để nằm TRỌN <= 2 dòng theo biên từ — không cắt giữa từ ("Tính xác suất biến…"),
+                    không clip; thẻ không có công thức dùng cả bề rộng thẻ. */}
+                <span data-nhan-tom-tat style={{width: rongNhan, flexShrink: 0, color: mau, fontWeight: 800, fontSize: vua.co, lineHeight: 1.15,
+                  whiteSpace: vua.dong > 1 ? 'normal' : 'nowrap', textWrap: 'balance', overflowWrap: 'normal', wordBreak: 'keep-all', overflow: 'visible'}}><ChuTron s={vua.s} co={vua.co} mau={mau} dam={800} /></span>
                 <span style={{flex: 1, minWidth: 0, display: 'flex', justifyContent: 'flex-end', overflow: 'hidden'}}>
-                  {d.cong_thuc ? <Toan tex={d.cong_thuc} size={38} color="#F4F7FB" maxWidth={380} maxHeight={hDong - 22} /> : null}
+                  {d.cong_thuc ? <Toan tex={d.cong_thuc} size={/frac|binom|\^/.test(d.cong_thuc) ? 32 : 38} color="#F4F7FB" maxWidth={380} maxHeight={hDong - 22} /> : null}
                 </span>
               </>
             )}

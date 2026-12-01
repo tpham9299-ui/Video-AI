@@ -4,7 +4,7 @@
 Tái hiện đủ 4 ca lỗi thực tế từ log sản xuất:
   1. KHUNG4TANG_3D_RONG tự chuyển tuyến `tu_sinh_svg`, số lần gọi AI sửa <= 1 (không hủy BO_KHONG_DAT).
   2. `t2_trong` (ngay từ cảnh 2 `de_bai`) và `hinh_dung_im` được `du_phong_t2.py` tự cứu sạch,
-     chạy qua hộp cát `tu_sinh_svg.py` 0 lỗi (gồm mọi từ khóa + nhánh không khớp từ khóa `so_do_du_kien` + chốt cuối `chuanbi.py`).
+     chạy qua hộp cát `tu_sinh_svg.py` 0 lỗi (gồm mọi từ khóa + nhánh không khớp từ khóa `cot_so_lieu` + chốt cuối `chuanbi.py`).
   3. Cả 3 chuỗi TeX vỡ thực tế (`\\text{Chứng minh ba điểm K, H, M thẳng`, `2\\text{`,
      `\\text{Cố định An }|\\color{#FACC15}t|\\te`) được tự vá sạch trước bước kiểm duyệt `TEX_LENH_CUT`,
      các hàm cắt gọn không cắt ngang lệnh `\\` hay ngoặc `{...}`/`(...)`, và trần sửa AI cú pháp TeX <= 1.
@@ -298,13 +298,13 @@ def test_du_phong_moi_tu_khoa_va_khong_khop():
         ("THUC_TE", "Khu vườn hình chữ nhật có hàng rào và lối đi bao quanh.", "vuon_chu_nhat_bo_song"),   # v102.6: vườn / rào -> sơ đồ 2D, cấm khối hộp 3D
         ("THUC_TE", "Thùng hình hộp chữ nhật không nắp có thể tích 32 dm³.", "hop_chu_nhat_3d"),
         ("THUC_TE", "Đồng hồ kim giờ và kim phút gặp nhau sau bao nhiêu phút?", "dong_ho_thoi_gian"),
-        ("THUC_TE", "Một kiến trúc sư phân bổ 5 điểm phát sóng theo quy tắc riêng.", "so_do_du_kien"),
+        ("THUC_TE", "Một kiến trúc sư phân bổ 5 điểm phát sóng theo quy tắc riêng.", "cot_so_lieu"),
         ("XAC_SUAT", "Hộp kín chứa 4 viên bi đỏ và 5 viên bi xanh, chọn ngẫu nhiên 2 bi.", "hop_bi_mau"),
         ("XAC_SUAT", "Gieo hai con xúc xắc cân đối đồng chất, tính xác suất tổng bằng 7.", "xuc_xac_1_6"),
         ("XAC_SUAT", "Tung đồng xu 3 lần liên tiếp, tính xác suất có ít nhất 2 mặt ngửa.", "dong_xu"),
         ("XAC_SUAT", "Rút ngẫu nhiên 3 tấm thẻ đánh số từ 1 đến 12.", "day_the_so"),   # v102.7: đủ 12 thẻ 1..12
         ("XAC_SUAT", "Xét nghiệm y tế bằng công thức Bayes với tỉ lệ dương tính giả 5%.", "nut_cay_xac_suat"),
-        ("XAC_SUAT", "Xếp 6 học sinh ngồi vào một hàng ghế sao cho An và Bình ngồi cạnh nhau.", "so_do_du_kien"),
+        ("XAC_SUAT", "Xếp 6 học sinh ngồi vào một hàng ghế sao cho An và Bình ngồi cạnh nhau.", "cot_so_lieu"),
     ]
     for mon, de, manh_mong in ca_de:
         kb = _kb_mau(mon=mon, de_bai=de, dap_an="0.8165", so_buoc=4)
@@ -317,13 +317,13 @@ def test_du_phong_moi_tu_khoa_va_khong_khop():
         assert len(lop) == 4, f"Số lớp sai: {len(lop)}"
         # Kiểm tra bước 0 có hình hợp lệ (không bị t2_trong ngay từ cảnh 2 de_bai)
         assert tu_sinh_svg.co_hinh_t2([lop[0]], can_vat=True), f"Bước 0 thiếu hình T2: {manh_mong}"
-        # Kiểm tra biểu cảm người que đổi đủ chuỗi gai_dau -> chi_bang -> aha/canh_bao -> hoan_ho và SVG đổi ở MỌI bước (chống hinh_dung_im)
+        # v103 Phần 2: SVG đổi ở MỌI bước (chống hinh_dung_im); T2 toàn chiều rộng — KHÔNG người que, KHÔNG vạch chia đôi,
+        # KHÔNG còn widget "sơ đồ 3 ô chữ" (so_do_du_kien)
         svgs = [l["svg"] for l in lop]
         assert len(set(svgs)) == 4, f"Có bước trùng hình (hinh_dung_im): {manh_mong}"
-        assert "nguoi_que_gai_dau" in svgs[0]
-        assert "nguoi_que_chi_bang" in svgs[1]
-        assert ("nguoi_que_aha" in svgs[2] or "nguoi_que_canh_bao" in svgs[2])
-        assert "nguoi_que_hoan_ho" in svgs[3]
+        assert not any("nguoi_que" in x for x in svgs), f"Còn người que chiếm sân khấu T2: {manh_mong}"
+        assert not any('x1="262"' in x for x in svgs), f"Còn vạch chia đôi x=262: {manh_mong}"
+        assert not any("so_do_du_kien" in x for x in svgs), f"Còn widget sơ đồ 3 ô chữ: {manh_mong}"
 
     # Kiểm tra bài nhiều bước (8 bước) vẫn <= TOI_DA_LOP (14) và qua hộp cát 0 lỗi
     kb8 = _kb_mau(mon="THUC_TE", de_bai="Bài tối ưu lợi nhuận cửa hàng 8 bước.", so_buoc=8)

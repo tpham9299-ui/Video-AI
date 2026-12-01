@@ -695,6 +695,12 @@
                 "type": "STRING"
               }
             },
+            "the": {
+              "type": "ARRAY",
+              "items": {
+                "type": "STRING"
+              }
+            },
             "cha": {
               "type": "STRING"
             },
@@ -716,6 +722,12 @@
               ]
             },
             "hienTuBuoc": {
+              "type": "INTEGER"
+            },
+            "anTuBuoc": {
+              "type": "INTEGER"
+            },
+            "danhSoTuBuoc": {
               "type": "INTEGER"
             },
             "nhanManhOBuoc": {

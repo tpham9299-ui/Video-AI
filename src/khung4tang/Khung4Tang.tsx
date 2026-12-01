@@ -13,6 +13,7 @@ import {NenTramToanHoc} from './NenTramToanHoc';
 import {NenKhiQuyen} from './NenKhiQuyen';
 import {layTheme, xungNhip} from './nen_v99';
 import {SanKhauTuSinh} from '../sankhau2d/SanKhauTuSinh';
+import {SanKhauDong} from '../sankhau2d/SanKhauDong';
 import {TangTieuDe} from './TangTieuDe';
 import {soBuocAnTrongIntro} from './nhan_buoc';
 import {TangTheGiai} from './TangTheGiai';
@@ -277,7 +278,9 @@ export const Khung4Tang: React.FC<Khung4TangVao> = (p) => {
           </div>
         ) : loaiSanKhauT2 === 'ts' && ts && a3D > 0 ? (
           <div style={{position: 'absolute', inset: 0, opacity: a3D}}>
-            <SanKhauTuSinh ts={ts} t={t} fps={fps} rong={bc.rong} cao={bc.t2.h} xung={xung} heSoPhong={1.15} />
+            {/* v103 Phần 2: đặc tả sanKhauDong -> sân khấu minh họa động TOÀN CHIỀU RỘNG (không chia đôi người que) */}
+            {ts.dacTa?.phan_tu?.length ? <SanKhauDong dac={ts.dacTa} t={t} fps={fps} rong={bc.rong} cao={bc.t2.h} />
+              : <SanKhauTuSinh ts={ts} t={t} fps={fps} rong={bc.rong} cao={bc.t2.h} xung={xung} heSoPhong={1.15} />}
           </div>
         ) : loaiSanKhauT2 === 'sk2' && sk2 && a3D > 0 ? (
           <div style={{position: 'absolute', inset: 0, opacity: a3D}}>

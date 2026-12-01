@@ -421,17 +421,18 @@ def dung(ma, so_buoc, tham_my=True, can_hinh=False, can_vat=False):
             for layer in ra:
                 if layer["buoc"] == step:
                     active[layer.get("nhom") or layer["id"]] = layer
+            # v103 Phần 2: PHÁ BỐ CỤC CHIA ĐÔI — không còn ép "vật thể nửa trái + đồ thị nửa phải"; đồ thị (nếu có) phải
+            # nhìn thấy được ở bất kỳ đâu trên sân khấu toàn chiều rộng.
             chart = [l for l in active.values() if 'data-do-thi=' in l["svg"]]
-            split = can_vat and bool(chart)
-            if split:
+            if can_vat and chart:
                 duong = []
                 for l in chart:
                     root = ET.fromstring("<svg>" + l["svg"] + "</svg>")
                     for graph in root.findall(".//*[@data-do-thi]"):
                         duong.append({"svg": ET.tostring(graph, encoding="unicode")})
-                if not co_hinh_t2(duong, mien_x=(400, 800)):
-                    raise LoiTuSinh("t2_trong: thiếu đồ thị nửa phải ở bước %d" % (step + 1))
-            if not co_hinh_t2(active.values(), can_vat, (0, 400) if split else None):
+                if not co_hinh_t2(duong):
+                    raise LoiTuSinh("t2_trong: đồ thị không nhìn thấy ở bước %d" % (step + 1))
+            if not co_hinh_t2(active.values(), can_vat):
                 raise LoiTuSinh("t2_trong: bước %d chỉ có chữ, hộp nhãn hoặc hình quá nhỏ" % (step + 1))
     if tham_my:
         kiem_tham_my(ra)

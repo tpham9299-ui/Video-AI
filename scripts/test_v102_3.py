@@ -57,7 +57,8 @@ for kb in (TRU, XS):
     kq = du_phong_t2.tao_tu_sinh_du_phong(copy.deepcopy(kb), kiem_tra=True)
     kiem("%s: hộp cát tu_sinh_svg 0 lỗi (%d lớp)" % (kq["manh"], kq["so_lop"]), kq["ok"] and kq["so_lop"] >= 5)
 ma, _ = du_phong_t2.sinh_ma_du_phong(copy.deepcopy(XS))
-kiem("XS: 'Cẩn thận bẫy!' xuất hiện ĐÚNG 1 lần (chỉ bước Bẫy)", ma.count("Cẩn thận bẫy!") == 1)
+# v103 Phần 2: T2 toàn chiều rộng — người que (kèm nhãn "Cẩn thận bẫy!") đã gỡ khỏi sân khấu dự phòng
+kiem("XS: không còn người que / nhãn 'Cẩn thận bẫy!' chiếm sân khấu T2 (v103 P2)", "Cẩn thận bẫy!" not in ma and "nguoi_que" not in ma)
 kiem("XS: có nhãn 'Thử lại' vì kịch bản có bước Thử lại", "'Thử lại'" in ma)
 ma_tru, _ = du_phong_t2.sinh_ma_du_phong(copy.deepcopy(TRU))
 kiem("Trụ: không có bước Thử lại -> không có nhãn 'Thử lại'", "Thử lại" not in ma_tru)

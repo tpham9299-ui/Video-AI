@@ -891,7 +891,9 @@ function skdLaHopChu_(p) { return p.loai === 'rect' && skdNfc_(p.nhan).trim().le
 function skdTrongSo_(p) {
   if (p.loai === 'label' || skdLaHopChu_(p)) return 0;
   if (p.loai === 'grid') return Math.floor(Math.min(4, Math.max(0, skdSo_(p.hang) || 0) * Math.max(0, skdSo_(p.cot) || 0)));
-  if (p.loai === 'box_item' && Array.isArray(p.bi) && p.bi.some(function (b) { return String(b).trim(); })) return 2;   // hộp + bi bên trong
+  // hộp + bi / thẻ bên trong (v103 Phần 2: `the` [màu | {mau, nhan}] tính như bi)
+  var vat = (Array.isArray(p.bi) ? p.bi : []).concat(Array.isArray(p.the) ? p.the : []);
+  if (p.loai === 'box_item' && vat.some(function (b) { return String(b && typeof b === 'object' ? (b.mau || '') : b).trim(); })) return 2;
   return 1;
 }
 function skdChuoi_(v, ra) {
@@ -941,6 +943,7 @@ function kiemSanKhauDong_(sk, soBuoc) {
     if (ht > 1) buocDoi[ht] = 1;
     them(skdDsBuoc_(p.nhanManhOBuoc));
     them(skdDsBuoc_(p.gachBoOBuoc));
+    them(skdDsBuoc_(p.anTuBuoc).concat(skdDsBuoc_(p.danhSoTuBuoc)).filter(function (b) { return b > 1; }));   // v103 Phần 2
     (Array.isArray(p.doiTrangThai) ? p.doiTrangThai : []).forEach(function (d) {
       if (d && typeof d === 'object' && SKD_.TRANG_THAI.indexOf(String(d.trang_thai)) >= 0) them(skdDsBuoc_(d.buoc));
     });
@@ -981,9 +984,9 @@ function schemaSanKhauDong_() {
       hang: {type: 'INTEGER'}, cot: {type: 'INTEGER'}, o_khoet: ds, o_to: ds, danh_so: {type: 'BOOLEAN'},
       trang_thai: {type: 'STRING', enum: SKD_.TRANG_THAI.slice()},
       doiTrangThai: {type: 'ARRAY', items: {type: 'OBJECT', required: ['buoc', 'trang_thai'], properties: {buoc: {type: 'INTEGER'}, trang_thai: {type: 'STRING', enum: SKD_.TRANG_THAI.slice()}}}},
-      bi: {type: 'ARRAY', items: {type: 'STRING'}}, cha: {type: 'STRING'}, xac_suat: {type: 'STRING'},
+      bi: {type: 'ARRAY', items: {type: 'STRING'}}, the: {type: 'ARRAY', items: {type: 'STRING'}}, cha: {type: 'STRING'}, xac_suat: {type: 'STRING'},
       nhan: {type: 'STRING'}, mau: {type: 'STRING', enum: ['cyan', 'vang', 'do', 'xanh_la', 'xam', 'trang']},
-      hienTuBuoc: {type: 'INTEGER'}, nhanManhOBuoc: ds, gachBoOBuoc: ds,
+      hienTuBuoc: {type: 'INTEGER'}, anTuBuoc: {type: 'INTEGER'}, danhSoTuBuoc: {type: 'INTEGER'}, nhanManhOBuoc: ds, gachBoOBuoc: ds,
       hieuUngVao: {type: 'STRING', enum: SKD_.HIEU_UNG.slice()}}}}}};
 }
 function huongDanSanKhauDong_(kb, r) {
@@ -994,9 +997,9 @@ function huongDanSanKhauDong_(kb, r) {
     'CÁC BƯỚC GIẢI (số bước dùng cho hienTuBuoc / nhanManhOBuoc / gachBoOBuoc, đánh từ 1):\n' + dsBuoc + '\n' +
     'PHẦN TỬ (chỉ khai báo, KHÔNG mã, KHÔNG thẻ HTML/SVG, KHÔNG <script>, KHÔNG blur/filter/url): ' +
     'rect{x,y,w,h} | circle{x,y (tâm),r} | polygon{diem:[x1,y1,x2,y2,...]} | line/arrow{x,y,x2,y2} | path{d: CHỈ lệnh tuyệt đối M L H V C S Q T A Z} | ' +
-    'grid{x,y,w,h,hang,cot,o_khoet:[chỉ số ô từ 0 theo hàng],o_to:[...],danh_so:true đánh số ô còn lại} | box_item{x,y,w,h,trang_thai:dong|mo|bi_loai|chon,doiTrangThai:[{buoc,trang_thai}],bi:["do","xanh","vang"...] bi bên trong} | ' +
+    'grid{x,y,w,h,hang,cot,o_khoet:[chỉ số ô từ 0 theo hàng],o_to:[...],danh_so:true đánh số ô còn lại,danhSoTuBuoc:bước bắt đầu hiện số} | box_item{x,y,w,h,trang_thai:dong|mo|bi_loai|chon,doiTrangThai:[{buoc,trang_thai}],bi:["do","xanh","vang"...] bi bên trong hoặc the:["do","xanh"...] thẻ màu bên trong (lộ ra khi nắp bật mở)} | ' +
     'tree_node{x,y,cha:id nút cha,xac_suat:nhãn nhánh,nhan} | label{x,y (tâm chữ),nhan}. Mọi phần tử: id, nhan (<= 24 ký tự, số/ký hiệu rõ ràng như "6 cm", "P = 1/3"), mau cyan|vang|do|xanh_la|xam|trang, ' +
-    'hienTuBuoc (bước bắt đầu hiện), nhanManhOBuoc (các bước phát sáng), gachBoOBuoc (từ bước đó trở đi tô đỏ + gạch chéo: khoét bỏ, loại biến cố), hieuUngVao fade|pop|slide_out|draw.\n' +
+    'hienTuBuoc (bước bắt đầu hiện), nhanManhOBuoc (các bước phát sáng), gachBoOBuoc (từ bước đó trở đi tô đỏ + gạch chéo: khoét bỏ, loại biến cố), anTuBuoc (rút phần tử khỏi sân khấu từ bước đó, nhường chỗ hình mới), hieuUngVao fade|pop|slide_out|draw.\n' +
     'LUẬT BẮT BUỘC:\n' +
     '1) Đúng SỐ LƯỢNG và ĐỐI TƯỢNG của đề: đề có n hộp vẽ đủ n box_item (hộp được mở đổi trang_thai "mo" đúng bước mở, hiện bi); đề cắt/khoét/chia lưới vẽ grid đúng hang×cot với o_khoet đúng các ô bị khoét và danh_so cho ô còn lại; đề chuyển động vẽ trục đường + vị trí các vật bằng line/arrow/circle; đề tối ưu vẽ đồ thị (path) / miền (polygon) + điểm tối ưu; đề cây xác suất vẽ tree_node có xac_suat trên nhánh.\n' +
     '2) Ít nhất 4 phần tử HÌNH (nhãn và hộp chữ không tính) và ít nhất 3 BƯỚC KHÁC NHAU có biến đổi thị giác rõ (xuất hiện thêm, phát sáng, gạch bỏ, đổi trạng thái). CẤM một hình đứng yên từ đầu đến cuối.\n' +

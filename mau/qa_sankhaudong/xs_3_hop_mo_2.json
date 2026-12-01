@@ -1,0 +1,424 @@
+{
+ "id": "VD-QA-SKD-3HOP",
+ "mon": "XAC_SUAT",
+ "luong": "thuc_te_xac_suat",
+ "lop": "10",
+ "tieu_de": "3 hộp, mở 2 hộp",
+ "chu_de": "Biến cố đối",
+ "chu_de_ngan": "BIẾN CỐ ĐỐI",
+ "cau_hook": "MỞ 2 TRONG 3 HỘP, XÁC SUẤT CÓ ÍT NHẤT MỘT THẺ XANH LÀ BAO NHIÊU?",
+ "de_bai": "Có 3 hộp, mỗi hộp chứa 1 thẻ xanh và 1 thẻ đỏ. Chọn ngẫu nhiên 2 hộp rồi rút từ mỗi hộp 1 thẻ. Tính xác suất để có ít nhất 1 thẻ xanh.",
+ "dap_an_cuoi": "3/4",
+ "canh": [
+  {
+   "so": 1,
+   "loai": "de_bai",
+   "loi_thoai": "Có ba hộp, mỗi hộp một thẻ xanh một thẻ đỏ. Mở hai hộp, khả năng có thẻ xanh là bao nhiêu?",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 2,
+   "loai": "phan_tich",
+   "loi_thoai": "Ta mở hai hộp, mỗi hộp rút một thẻ, nên có hai nhân hai bằng bốn kết quả.",
+   "noi_dung_man_hinh": [
+    "n(\\Omega) = 4"
+   ]
+  },
+  {
+   "so": 3,
+   "loai": "tinh_toan",
+   "loi_thoai": "Biến cố đối là cả hai thẻ đều đỏ, chỉ có một trường hợp trong bốn.",
+   "noi_dung_man_hinh": [
+    "P(\\bar{A}) = 1/4"
+   ]
+  },
+  {
+   "so": 4,
+   "loai": "dap_an",
+   "loi_thoai": "Vậy xác suất có ít nhất một thẻ xanh bằng một trừ một phần tư, tức ba phần tư.",
+   "noi_dung_man_hinh": [
+    "P(A) = 3/4"
+   ]
+  },
+  {
+   "so": 5,
+   "loai": "thu_lai",
+   "loi_thoai": "Thử lại: ba cặp có thẻ xanh trên bốn cặp, đúng ba phần tư.",
+   "noi_dung_man_hinh": [
+    "3/4"
+   ]
+  },
+  {
+   "so": 6,
+   "loai": "ket_luan",
+   "loi_thoai": "Nhớ mẹo biến cố đối khi gặp chữ ít nhất nhé!",
+   "noi_dung_man_hinh": []
+  }
+ ],
+ "khung4tang": {
+  "de_ghim": [
+   {
+    "id": "n",
+    "nhan": "3 \\text{ hộp, mở 2}"
+   },
+   {
+    "id": "p",
+    "nhan": "P(A) = ?"
+   }
+  ],
+  "buoc": [
+   {
+    "canh": 1,
+    "nhan": "Đề bài",
+    "tieu_de": "3 hộp, mở 2 hộp",
+    "the": [
+     {
+      "loai": "chu",
+      "noi_dung": "Mỗi hộp: 1 xanh, 1 đỏ"
+     }
+    ]
+   },
+   {
+    "canh": 2,
+    "khi_noi": "Ta mở hai hộp",
+    "nhan": "Phân tích",
+    "tieu_de": "Mở 2 hộp, rút mỗi hộp 1 thẻ",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "n(\\Omega) = 2 \\cdot 2 = 4"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 3,
+    "khi_noi": "Biến cố đối",
+    "nhan": "Tính toán",
+    "tieu_de": "Biến cố đối: 2 thẻ đỏ",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "P(\\bar{A}) = \\dfrac{1}{4}"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 4,
+    "khi_noi": "Vậy xác suất",
+    "nhan": "Đáp án",
+    "tieu_de": "Xác suất cần tìm",
+    "the": []
+   },
+   {
+    "canh": 5,
+    "khi_noi": "Thử lại",
+    "nhan": "Thử lại",
+    "tieu_de": "Đếm lại 3 cặp có xanh",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "P(A) = \\dfrac{3}{4}"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "tom_tat_3_buoc": [
+  {
+   "chien_thuat": "Mở 2 hộp, mỗi hộp rút 1 thẻ",
+   "cong_thuc": "n(\\Omega) = 2 \\cdot 2 = 4"
+  },
+  {
+   "chien_thuat": "Tính xác suất biến cố đối hai thẻ đều đỏ",
+   "cong_thuc": "P(\\bar{A}) = \\dfrac{1}{4}"
+  },
+  {
+   "chien_thuat": "Lấy 1 trừ xác suất biến cố đối",
+   "cong_thuc": "P(A) = \\dfrac{3}{4}"
+  }
+ ],
+ "sanKhauDong": {
+  "viewBox": [
+   0,
+   0,
+   920,
+   500
+  ],
+  "mo_ta": "3 hộp, mở 2 hộp; lưới 4 cặp thẻ, biến cố đối (Đ, Đ)",
+  "phan_tu": [
+   {
+    "loai": "box_item",
+    "id": "h1",
+    "x": 110,
+    "y": 110,
+    "w": 170,
+    "h": 210,
+    "trang_thai": "dong",
+    "the": [
+     "xanh_la",
+     "do"
+    ],
+    "nhan": "Hộp 1",
+    "hienTuBuoc": 1,
+    "anTuBuoc": 3,
+    "doiTrangThai": [
+     {
+      "buoc": 2,
+      "trang_thai": "mo"
+     }
+    ],
+    "nhanManhOBuoc": [
+     2
+    ]
+   },
+   {
+    "loai": "box_item",
+    "id": "h2",
+    "x": 380,
+    "y": 110,
+    "w": 170,
+    "h": 210,
+    "trang_thai": "dong",
+    "the": [
+     "xanh_la",
+     "do"
+    ],
+    "nhan": "Hộp 2",
+    "hienTuBuoc": 1,
+    "anTuBuoc": 3,
+    "doiTrangThai": [
+     {
+      "buoc": 2,
+      "trang_thai": "mo"
+     }
+    ],
+    "nhanManhOBuoc": [
+     2
+    ]
+   },
+   {
+    "loai": "box_item",
+    "id": "h3",
+    "x": 650,
+    "y": 110,
+    "w": 170,
+    "h": 210,
+    "trang_thai": "dong",
+    "the": [
+     "xanh_la",
+     "do"
+    ],
+    "nhan": "Hộp 3",
+    "hienTuBuoc": 1,
+    "anTuBuoc": 3,
+    "gachBoOBuoc": [
+     2
+    ]
+   },
+   {
+    "loai": "rect",
+    "id": "xx",
+    "x": 40,
+    "y": 150,
+    "w": 170,
+    "h": 150,
+    "mau": "xam",
+    "hienTuBuoc": 3,
+    "gachBoOBuoc": [],
+    "nhanManhOBuoc": [
+     4
+    ]
+   },
+   {
+    "loai": "rect",
+    "id": "xx_t",
+    "x": 62,
+    "y": 172,
+    "w": 56,
+    "h": 106,
+    "mau": "xanh_la",
+    "hienTuBuoc": 3,
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "rect",
+    "id": "xx_p",
+    "x": 132,
+    "y": 172,
+    "w": 56,
+    "h": 106,
+    "mau": "xanh_la",
+    "hienTuBuoc": 3,
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "label",
+    "id": "xx_n",
+    "x": 125,
+    "y": 345,
+    "nhan": "(X, X)",
+    "hienTuBuoc": 3
+   },
+   {
+    "loai": "rect",
+    "id": "xd",
+    "x": 255,
+    "y": 150,
+    "w": 170,
+    "h": 150,
+    "mau": "xam",
+    "hienTuBuoc": 3,
+    "nhanManhOBuoc": [
+     4
+    ]
+   },
+   {
+    "loai": "rect",
+    "id": "xd_t",
+    "x": 277,
+    "y": 172,
+    "w": 56,
+    "h": 106,
+    "mau": "xanh_la",
+    "hienTuBuoc": 3,
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "rect",
+    "id": "xd_p",
+    "x": 347,
+    "y": 172,
+    "w": 56,
+    "h": 106,
+    "mau": "do",
+    "hienTuBuoc": 3,
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "label",
+    "id": "xd_n",
+    "x": 340,
+    "y": 345,
+    "nhan": "(X, Đ)",
+    "hienTuBuoc": 3
+   },
+   {
+    "loai": "rect",
+    "id": "dx",
+    "x": 470,
+    "y": 150,
+    "w": 170,
+    "h": 150,
+    "mau": "xam",
+    "hienTuBuoc": 3,
+    "nhanManhOBuoc": [
+     4
+    ]
+   },
+   {
+    "loai": "rect",
+    "id": "dx_t",
+    "x": 492,
+    "y": 172,
+    "w": 56,
+    "h": 106,
+    "mau": "do",
+    "hienTuBuoc": 3,
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "rect",
+    "id": "dx_p",
+    "x": 562,
+    "y": 172,
+    "w": 56,
+    "h": 106,
+    "mau": "xanh_la",
+    "hienTuBuoc": 3,
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "label",
+    "id": "dx_n",
+    "x": 555,
+    "y": 345,
+    "nhan": "(Đ, X)",
+    "hienTuBuoc": 3
+   },
+   {
+    "loai": "rect",
+    "id": "dd",
+    "x": 685,
+    "y": 150,
+    "w": 170,
+    "h": 150,
+    "mau": "xam",
+    "hienTuBuoc": 3,
+    "nhanManhOBuoc": [
+     3
+    ],
+    "gachBoOBuoc": [
+     4
+    ]
+   },
+   {
+    "loai": "rect",
+    "id": "dd_t",
+    "x": 707,
+    "y": 172,
+    "w": 56,
+    "h": 106,
+    "mau": "do",
+    "hienTuBuoc": 3,
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "rect",
+    "id": "dd_p",
+    "x": 777,
+    "y": 172,
+    "w": 56,
+    "h": 106,
+    "mau": "do",
+    "hienTuBuoc": 3,
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "label",
+    "id": "dd_n",
+    "x": 770,
+    "y": 345,
+    "nhan": "(Đ, Đ)",
+    "hienTuBuoc": 3
+   },
+   {
+    "loai": "label",
+    "id": "doi",
+    "x": 770,
+    "y": 120,
+    "nhan": "Biến cố đối",
+    "mau": "do",
+    "hienTuBuoc": 3,
+    "anTuBuoc": 4
+   },
+   {
+    "loai": "label",
+    "id": "kq",
+    "x": 460,
+    "y": 440,
+    "nhan": "P = 1 − 1/4 = 3/4",
+    "hienTuBuoc": 4,
+    "nhanManhOBuoc": [
+     4,
+     5
+    ]
+   }
+  ]
+ }
+}

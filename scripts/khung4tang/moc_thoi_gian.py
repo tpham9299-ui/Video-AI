@@ -11,7 +11,7 @@ DAI_TU = 22           # một từ dài hơn sẽ không vừa nửa dòng
 DAI_PHU_DE = 36
 DAI_HOOK = 40
 DAI_CTA = 18
-DAI_CHIEN_THUAT = 36   # v102.6: Outro xuống 2 dòng / co 22 px -> không cắt "Tìm giá trị lớn" (trước 18)
+DAI_CHIEN_THUAT = 48   # v103 P2: Outro tự co 30->19 px trọn <= 2 dòng theo biên từ (vuaNhanTomTat) -> không cắt "Tính xác suất biến…" (trước 36)
 DAI_CONG_THUC = 56
 
 CTA_MD = "LƯU NGAY VIDEO!"

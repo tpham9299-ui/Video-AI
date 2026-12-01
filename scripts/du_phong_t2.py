@@ -5,7 +5,7 @@ Vai trò (Lớp 3 — chốt cuối chống thiếu hình Tầng 2 / chống đ�
     module này sinh mã Python 100% thuần, dùng trực tiếp `scripts/kho_manh_svg.py` (0 gọi mạng)
     và vượt qua hộp cát `scripts/tu_sinh_svg.py` với 0 lỗi bảo mật và 0 lỗi thẩm mỹ.
   - Chọn đúng mảnh ghép mô hình theo từ khóa đề bài; nếu không khớp từ khóa nào thì dựng khung
-    sơ đồ dữ kiện (`so_do_du_kien`) kết hợp nhân vật người que Story Math.
+    cột số liệu (`cot_so_lieu`) — v103 Phần 2: mô hình TOÀN CHIỀU RỘNG, không còn người que / vạch chia đôi.
   - v102.1: `hop_bi_mau` CHỈ khi đề thật sự có bi / bóng / quả cầu / hộp-túi bốc thăm. Đề có các đối tượng đặt tên
     (trạm phát tín hiệu A, B, C; máy, mạch, thành phố...) -> mảnh trung tính `so_do_diem_ket_noi` (điểm - kết nối).
   - Bắt buộc có hình hợp lệ trong vùng an toàn T2 ngay từ cảnh 2 (`de_bai`, `buoc: 0`), và mỗi bước
@@ -367,7 +367,7 @@ def doi_tuong_dat_ten(van):
 
 def chon_manh_du_phong(kb):
     """Chọn mảnh ghép chính xác nhất trong `kho_manh_svg.py` theo từ khóa đề bài, `mo_ta_minh_hoa` từng cảnh & chuyên mục.
-    Nếu không khớp từ khóa nào thì trả `so_do_du_kien` (khung sơ đồ dữ kiện + người que)."""
+    Nếu không khớp từ khóa nào thì trả `cot_so_lieu` (cột số liệu của đề, đổi theo bước)."""
     kb = kb if isinstance(kb, dict) else {}
     mon = str(kb.get("mon") or "").upper()
     mo_ta_canh = " ".join(
@@ -410,7 +410,7 @@ def chon_manh_du_phong(kb):
         elif re.search(r"thẻ|lá bài|bộ bài|đánh số|phiếu|rút", t):
             manh = "la_bai_the_so"
         else:
-            manh = "so_do_du_kien"
+            manh = "cot_so_lieu"
         n_the = trich_so_the(t_de)
         return {"manh": manh, "mon": "XAC_SUAT", "bi": _trich_bi_mau(van_day_du), "so": _trich_so_lieu(van), "cong_thuc": cong_thuc,
                 "doi_tuong": doi_tuong_dat_ten(van), "qtn": trich_quy_tac_nhan(t_de), "dap_an": str(kb.get("dap_an_cuoi") or kb.get("dap_an") or ""),
@@ -453,7 +453,7 @@ def chon_manh_du_phong(kb):
         manh = "do_thi_tang_truong"
         kieu_do_thi = "parabol"
     else:
-        manh = "so_do_du_kien"
+        manh = "cot_so_lieu"
     khoi = "non" if RE_KHOI_NON.search(t_de) else ("tru" if RE_KHOI_TRU.search(t_de) else "hop")
     return {"manh": manh, "mon": "THUC_TE", "bi": {}, "so": _trich_so_lieu(van), "cong_thuc": cong_thuc, "de": t_de,
             "khoi": khoi, "kich_thuoc": trich_khoi_trai_phang(van), "dap_an": str(kb.get("dap_an_cuoi") or kb.get("dap_an") or ""),
@@ -747,41 +747,47 @@ def _gia_tri_mo_hinh_buoc(chon, idx, n, nhan_buoc, so_da, vai="phan_tich"):
         sang = ten[: min(len(ten), idx + 1)] if idx < n - 1 else ten
         return {"diem": ten, "sang": sang}, mau, nhan_sach
 
-    # Khung sơ đồ dữ kiện (khi không khớp từ khóa mô hình nào)
-    ct = chon.get("cong_thuc") or []
-    so = [x[0] for x in (chon.get("so") or [])[:3]]
-    dong1 = ct[0] if len(ct) >= 1 else ("Dữ kiện: " + ", ".join(so[:2]) if so else "Dữ kiện đề")
-    dong2 = ct[1] if len(ct) >= 2 else ("Biến đổi bước %d" % (idx + 1))
-    dong3 = "Chốt kết quả" if idx == n - 1 else ("Mục tiêu: ?")
-    return [dong1[:18], dong2[:18], dong3[:18]], mau, nhan_sach
+    # v103 Phần 2: CỘT SỐ LIỆU của đề (thay hẳn "sơ đồ 3 ô chữ gạch đầu dòng"): mỗi số đề cho là một cột cao theo giá trị,
+    # bước i làm sáng cột đang xét, bước cuối thêm cột "?" -> kết quả (không lộ đáp số trước bước công bố)
+    so = [(s_, v) for s_, v in (chon.get("so") or []) if s_ not in so_da][:5] or [("1", 1.0), ("2", 2.0)]
+    chot = idx >= n - 1
+    return {"so": [s_ for s_, _ in so], "gia": [v for _, v in so], "sang": min(idx, len(so) - 1) if not chot else -1,
+            "chot": chot}, mau, nhan_sach
 
 
-def _ham_so_do_du_kien_py():
-    """Hàm vẽ khung sơ đồ dữ kiện 2.5D chạy sạch trong hộp cát `tu_sinh_svg.py` (dùng màu km.MAU)."""
+def _ham_cot_so_lieu_py():
+    """v103 Phần 2: cột số liệu 2.5D trọn bề rộng sân khấu (thay sơ đồ 3 ô chữ). Chạy sạch trong hộp cát `tu_sinh_svg.py`."""
     return [
-        "def ve_so_do_du_kien(muc_ds, buoc_idx, mau_key, nhan_duoi):",
+        "def ve_cot_so_lieu(gt, buoc_idx, mau_key, nhan_duoi):",
         "    mc = km.MAU.get(mau_key, km.MAU['nhan'])",
         "    nen = km.MAU['nen']",
-        "    mat = km.MAU['mat']",
         "    cu = km.MAU['cu']",
         "    chu = km.MAU['chu']",
         "    ket = km.MAU['ket']",
-        "    parts = []",
-        "    parts.append('<rect x=\"424\" y=\"96\" width=\"336\" height=\"328\" rx=\"16\" fill=\"%s\" fill-opacity=\"0.86\" stroke=\"%s\" stroke-width=\"2.6\"/>' % (mat, mc))",
-        "    parts.append('<line x1=\"464\" y1=\"162\" x2=\"464\" y2=\"352\" stroke=\"%s\" stroke-width=\"3\" stroke-dasharray=\"6 6\"/>' % cu)",
-        "    ys = [162, 256, 350]",
-        "    for k in range(3):",
-        "        dang = (k == min(buoc_idx, 2))",
-        "        col = ket if (k == 2 and buoc_idx >= 2) else (mc if dang else cu)",
-        "        r_c = 22 if dang else 18",
-        "        parts.append('<circle cx=\"464\" cy=\"%d\" r=\"%d\" fill=\"%s\" stroke=\"%s\" stroke-width=\"2.6\"/>' % (ys[k], r_c, nen, col))",
-        "        parts.append('<line x1=\"486\" y1=\"%d\" x2=\"510\" y2=\"%d\" stroke=\"%s\" stroke-width=\"2.6\"/>' % (ys[k], ys[k], col))",
-        "        txt = str(muc_ds[k]) if k < len(muc_ds) else ('Bước %d' % (k + 1))",
-        "        parts.append('<rect x=\"512\" y=\"%d\" width=\"232\" height=\"44\" rx=\"10\" fill=\"%s\" fill-opacity=\"0.94\" stroke=\"%s\" stroke-width=\"2\"/>' % (ys[k] - 22, nen, col))",
-        "        parts.append('<text x=\"628\" y=\"%d\" fill=\"%s\" font-size=\"22\" font-weight=\"700\" text-anchor=\"middle\">%s</text>' % (ys[k] + 8, chu, txt))",
-        "    parts.append('<rect x=\"472\" y=\"444\" width=\"240\" height=\"40\" rx=\"12\" fill=\"%s\" fill-opacity=\"0.94\" stroke=\"%s\" stroke-width=\"2\"/>' % (nen, mc))",
-        "    parts.append('<text x=\"592\" y=\"472\" fill=\"%s\" font-size=\"22\" font-weight=\"700\" text-anchor=\"middle\">%s</text>' % (chu, nhan_duoi))",
-        "    return '<g data-manh=\"so_do_du_kien\">' + ''.join(parts) + '</g>'",
+        "    so = list(gt.get('so') or ['1'])",
+        "    gia = list(gt.get('gia') or [1.0])",
+        "    chot = bool(gt.get('chot'))",
+        "    sang = gt.get('sang')",
+        "    cot = so + (['?'] if chot else [])",
+        "    n = len(cot)",
+        "    vmax = max(gia) if gia else 1.0",
+        "    rong = 560.0",
+        "    w = min(96.0, rong / n - 26.0)",
+        "    x0 = 400.0 - (n * w + (n - 1) * 26.0) / 2.0",
+        "    day = 430.0",
+        "    parts = ['<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"%s\" stroke-width=\"3\"/>' % (x0 - 24, day, x0 + n * w + (n - 1) * 26.0 + 24, day, cu)]",
+        "    for k in range(n):",
+        "        x = x0 + k * (w + 26.0)",
+        "        la_kq = chot and k == n - 1",
+        "        h = 250.0 if la_kq else 60.0 + 230.0 * (gia[k] / vmax if vmax else 0.5)",
+        "        dang = (k == sang) or la_kq",
+        "        col = ket if la_kq else (mc if dang else cu)",
+        "        parts.append('<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"%.1f\" rx=\"8\" fill=\"%s\" fill-opacity=\"%s\" stroke=\"%s\" stroke-width=\"%s\"/>' % (x, day - h, w, h, col, '0.55' if dang else '0.22', col, '4' if dang else '2.4'))",
+        "        parts.append('<polygon points=\"%.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f\" fill=\"%s\" fill-opacity=\"0.35\"/>' % (x, day - h, x + 12, day - h - 12, x + w + 12, day - h - 12, x + w, day - h, col))",
+        "        parts.append('<text x=\"%.1f\" y=\"%.1f\" fill=\"%s\" font-size=\"26\" font-weight=\"800\" text-anchor=\"middle\">%s</text>' % (x + w / 2.0, day - h - 24, ket if dang else chu, cot[k]))",
+        "    parts.append('<rect x=\"280\" y=\"452\" width=\"240\" height=\"40\" rx=\"12\" fill=\"%s\" fill-opacity=\"0.94\" stroke=\"%s\" stroke-width=\"2\"/>' % (nen, mc))",
+        "    parts.append('<text x=\"400\" y=\"480\" fill=\"%s\" font-size=\"22\" font-weight=\"700\" text-anchor=\"middle\">%s</text>' % (chu, nhan_duoi))",
+        "    return '<g data-manh=\"cot_so_lieu\">' + ''.join(parts) + '</g>'",
     ]
 
 
@@ -798,10 +804,10 @@ def _ham_so_do_diem_ket_noi_py():
         "    n = max(1, len(ten))",
         "    parts = []",
         "    pts = []",
-        "    r_vong = 100",
+        "    r_vong = 150",
         "    for k in range(n):",
         "        g = math.pi * (0.5 + 2.0 * k / n)",
-        "        pts.append((592 + r_vong * math.cos(g), 272 - r_vong * math.sin(g), math.cos(g), -math.sin(g)))",
+        "        pts.append((400 + r_vong * math.cos(g), 272 - r_vong * math.sin(g), math.cos(g), -math.sin(g)))",
         "    for k in range(n):",
         "        for q in range(k + 1, n):",
         "            ax, ay = pts[k][0], pts[k][1]",
@@ -815,16 +821,16 @@ def _ham_so_do_diem_ket_noi_py():
         "        cx, cy, ox, oy = pts[k]",
         "        parts.append('<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%d\" fill=\"%s\" stroke=\"%s\" stroke-width=\"3\"/>' % (cx, cy, 26 if bat else 20, col if bat else nen, col))",
         "        parts.append('<text x=\"%.1f\" y=\"%.1f\" fill=\"%s\" font-size=\"28\" font-weight=\"800\" text-anchor=\"middle\">%s</text>' % (cx + 58 * ox, cy + 58 * oy + 10, chu, ten[k]))",
-        "    parts.append('<rect x=\"472\" y=\"444\" width=\"240\" height=\"40\" rx=\"12\" fill=\"%s\" fill-opacity=\"0.94\" stroke=\"%s\" stroke-width=\"2\"/>' % (nen, mc))",
-        "    parts.append('<text x=\"592\" y=\"472\" fill=\"%s\" font-size=\"22\" font-weight=\"700\" text-anchor=\"middle\">%s</text>' % (chu, nhan_duoi))",
+        "    parts.append('<rect x=\"280\" y=\"452\" width=\"240\" height=\"40\" rx=\"12\" fill=\"%s\" fill-opacity=\"0.94\" stroke=\"%s\" stroke-width=\"2\"/>' % (nen, mc))",
+        "    parts.append('<text x=\"400\" y=\"480\" fill=\"%s\" font-size=\"22\" font-weight=\"700\" text-anchor=\"middle\">%s</text>' % (chu, nhan_duoi))",
         "    return '<g data-manh=\"so_do_diem_ket_noi\">' + ''.join(parts) + '</g>'",
     ]
 
 
-# v102.7: bố cục sân khấu dự phòng — người que nhỏ gọn bên trái, MÔ HÌNH to ở giữa-phải (trước đây mô hình ~180 px, khó đọc)
-X_NHAN_VAT, SCALE_NHAN_VAT = 138, 1.0
-X_VACH = 262
-X_MO_HINH = 532
+# v103 Phần 2: PHÁ BỐ CỤC CHIA ĐÔI — bỏ người que bên trái + vạch chia dọc; MÔ HÌNH căn giữa toàn chiều rộng sân khấu (x = 400)
+# và phóng thêm HE_SO_TOAN_RONG (vẫn qua kiểm thẩm mỹ hộp cát: trong khung, không đè chữ).
+X_MO_HINH = 400
+HE_SO_TOAN_RONG = 1.22
 SCALE_MO_HINH = {
     "vuon_chu_nhat_bo_song": 1.62, "tru_trai_phang": 1.5, "do_thi_tang_truong": 1.55, "day_the_so": 1.4, "hop_the_mau": 1.2,
     "o_quy_tac_nhan": 1.2, "hop_bi_mau": 1.6, "xuc_xac_1_6": 1.6, "dong_xu": 1.6, "nut_cay_xac_suat": 1.5,
@@ -834,22 +840,20 @@ Y_MO_HINH = {"vuon_chu_nhat_bo_song": 272, "day_the_so": 268, "hop_the_mau": 262
 
 def sinh_ma_du_phong(kb):
     """Sinh mã Python thuần dùng `kho_manh_svg` cho `tu_sinh_svg.py` (không dùng API).
-    Mỗi bước gom trọn [người que + vạch chia + mô hình/sơ đồ dữ kiện] vào 1 lớp `nhom='t2_du_phong'`
+    Mỗi bước là 1 lớp `nhom='t2_du_phong'` chứa DUY NHẤT mô hình toàn chiều rộng (v103 Phần 2: không người que, không vạch chia)
     nên: (a) bước 0 hiện đầy đủ ngay từ cảnh 2 (`de_bai`, `t=0`), (b) số lớp luôn <= 14,
-    (c) mỗi bước thay đổi rõ >= 2 yếu tố trực quan (người que + mô hình/nhãn/màu)."""
+    (c) mỗi bước thay đổi rõ trạng thái mô hình (giá trị / nhãn / màu / phần tử sáng)."""
     k4 = kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {}
     buoc_list = k4.get("buoc") if isinstance(k4.get("buoc"), list) else []
     n = max(3, min(14, len(buoc_list)))
     chon = chon_manh_du_phong(kb)
     manh = chon["manh"]
-    nv_list = _nhan_vat_theo_buoc(buoc_list, n)
-    nv_nhan_ds = nhan_nhan_vat(buoc_list, n)
     vai_ds = vai_tro_cac_buoc(buoc_list, n)
     so_da = _tap_so_dap_an(kb)
 
     dong = ["import kho_manh_svg as km", ""]
-    if manh == "so_do_du_kien":
-        dong.extend(_ham_so_do_du_kien_py())
+    if manh == "cot_so_lieu":
+        dong.extend(_ham_cot_so_lieu_py())
         dong.append("")
     elif manh == "so_do_diem_ket_noi":
         dong = ["import math", "import kho_manh_svg as km", ""] + _ham_so_do_diem_ket_noi_py() + [""]
@@ -857,15 +861,12 @@ def sinh_ma_du_phong(kb):
     dong.extend([
         "def ve():",
         "    lop = []",
-        '    vach = \'<line x1="262" y1="84" x2="262" y2="456" stroke="#3A4A60" stroke-width="2" stroke-dasharray="8 8" stroke-opacity="0.55"/>\'',
     ])
 
     for i in range(n):
         b = buoc_list[i] if i < len(buoc_list) and isinstance(buoc_list[i], dict) else {}
         ten_b = str(b.get("nhan") or b.get("tieu_de") or "").strip()
         kn = _cum_khi_noi(kb, buoc_list, i, n)
-        nv_fn, nv_mau = nv_list[i]
-        nv_nhan = nv_nhan_ds[i]
 
         kq_b = _gia_tri_mo_hinh_buoc(chon, i, n, ten_b, so_da, vai_ds[i])
         gt_mh, mau_mh, nhan_mh = kq_b[:3]
@@ -874,13 +875,9 @@ def sinh_ma_du_phong(kb):
         # chỉ còn dải mép trái (mảnh pill "C" cụt) — dùng mọc / nở / sáng (hiện trọn ngay từ khung đầu).
         hu = "moc" if i == 0 else ("sang" if i == n - 1 else ("no" if i % 2 == 1 else "moc"))
 
-        dong.append(
-            "    nv_%d = km.%s(%d, 300, scale=%.2f, nhan=%r, mau=%r)"
-            % (i, nv_fn, X_NHAN_VAT, SCALE_NHAN_VAT, nv_nhan, nv_mau)
-        )
-        if manh == "so_do_du_kien":
+        if manh == "cot_so_lieu":
             dong.append(
-                "    mh_%d = ve_so_do_du_kien(%r, %d, %r, %r)"
+                "    mh_%d = ve_cot_so_lieu(%r, %d, %r, %r)"
                 % (i, gt_mh, i, mau_mh, nhan_mh)
             )
         elif manh == "so_do_diem_ket_noi":
@@ -891,11 +888,11 @@ def sinh_ma_du_phong(kb):
         else:
             dong.append(
                 "    mh_%d = km.%s(%d, %d, scale=%.2f, nhan=%r, gia_tri=%r, mau=%r)"
-                % (i, manh_i, X_MO_HINH, Y_MO_HINH.get(manh_i, 262), SCALE_MO_HINH.get(manh_i, 1.45), nhan_mh, gt_mh, mau_mh)
+                % (i, manh_i, X_MO_HINH, Y_MO_HINH.get(manh_i, 262), SCALE_MO_HINH.get(manh_i, 1.45) * HE_SO_TOAN_RONG, nhan_mh, gt_mh, mau_mh)
             )
         dong.append(
-            "    svg_%d = '<g data-du-phong=\"buoc_%d\">' + vach + nv_%d + mh_%d + '</g>'"
-            % (i, i + 1, i, i)
+            "    svg_%d = '<g data-du-phong=\"buoc_%d\">' + mh_%d + '</g>'"
+            % (i, i + 1, i)
         )
         dong.append(
             '    lop.append({"buoc": %d, "svg": svg_%d, "hieu_ung": %r, "khi_noi": %r, "nhan": %r, "nhom": "t2_du_phong"})'
@@ -911,7 +908,7 @@ def tao_tu_sinh_du_phong(kb, kiem_tra=True):
     ma, chon = sinh_ma_du_phong(kb)
     k4 = kb.get("khung4tang") if isinstance(kb.get("khung4tang"), dict) else {}
     n = max(3, min(14, len(k4.get("buoc") or [])))
-    mo_ta = "Tự cứu Tầng 2 tất định (%s + người que Story Math)" % chon["manh"]
+    mo_ta = "Tự cứu Tầng 2 tất định (%s, toàn chiều rộng)" % chon["manh"]
     so_lop = n
     if kiem_tra:
         import tu_sinh_svg

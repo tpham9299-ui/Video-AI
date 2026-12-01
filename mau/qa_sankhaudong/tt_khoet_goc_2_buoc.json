@@ -1,0 +1,355 @@
+{
+ "id": "TT-QA-SKD-KHOET",
+ "mon": "THUC_TE",
+ "luong": "thuc_te_xac_suat",
+ "lop": "10",
+ "tieu_de": "Khoét góc hình vuông 2 lần",
+ "chu_de": "Diện tích còn lại",
+ "chu_de_ngan": "DIỆN TÍCH CÒN LẠI",
+ "cau_hook": "KHOÉT GÓC HAI LẦN, TẤM BÌA 10 DM CÒN LẠI BAO NHIÊU?",
+ "de_bai": "Một tấm bìa hình vuông cạnh 10 dm được chia thành 9 hình vuông bằng nhau rồi khoét bỏ 4 hình vuông ở góc. Mỗi hình vuông còn lại tiếp tục chia 9 phần và khoét 4 góc. Tính diện tích phần bìa còn lại.",
+ "dap_an_cuoi": "2500/81",
+ "canh": [
+  {
+   "so": 1,
+   "loai": "de_bai",
+   "loi_thoai": "Tấm bìa vuông cạnh mười đề-xi-mét, khoét góc hai lần thì còn lại bao nhiêu?",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 2,
+   "loai": "phan_tich",
+   "loi_thoai": "Chia tấm bìa thành chín ô và khoét bỏ bốn ô ở góc.",
+   "noi_dung_man_hinh": [
+    "S_0 = 100"
+   ]
+  },
+  {
+   "so": 3,
+   "loai": "phan_tich",
+   "loi_thoai": "Còn lại năm ô, đánh số từ một đến năm, tức năm phần chín diện tích.",
+   "noi_dung_man_hinh": [
+    "S_1 = 5/9 S_0"
+   ]
+  },
+  {
+   "so": 4,
+   "loai": "tinh_toan",
+   "loi_thoai": "Mỗi ô còn lại lại chia chín phần nhỏ hơn.",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 5,
+   "loai": "tinh_toan",
+   "loi_thoai": "Khoét tiếp hai mươi góc tí hon, diện tích nhân thêm năm phần chín.",
+   "noi_dung_man_hinh": [
+    "S_2 = (5/9)^2 S_0"
+   ]
+  },
+  {
+   "so": 6,
+   "loai": "dap_an",
+   "loi_thoai": "Vậy diện tích còn lại là hai nghìn năm trăm phần tám mươi mốt đề-xi-mét vuông.",
+   "noi_dung_man_hinh": [
+    "2500/81"
+   ]
+  }
+ ],
+ "khung4tang": {
+  "de_ghim": [
+   {
+    "id": "a",
+    "nhan": "a = 10\\text{ dm}"
+   },
+   {
+    "id": "s",
+    "nhan": "S_2 = ?"
+   }
+  ],
+  "buoc": [
+   {
+    "canh": 1,
+    "nhan": "Đề bài",
+    "tieu_de": "Hình vuông cạnh 10 dm",
+    "the": [
+     {
+      "loai": "chu",
+      "noi_dung": "Chia 9 ô, khoét góc 2 lần"
+     }
+    ]
+   },
+   {
+    "canh": 2,
+    "khi_noi": "khoét bỏ bốn ô",
+    "nhan": "Phân tích",
+    "tieu_de": "Khoét 4 góc",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "S_0 = 10^2 = 100\\text{ dm}^2"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 3,
+    "khi_noi": "Còn lại năm ô",
+    "nhan": "Phân tích",
+    "tieu_de": "Còn 5 hình vuông",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "S_1 = \\dfrac{5}{9} S_0"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 4,
+    "khi_noi": "lại chia chín",
+    "nhan": "Tính toán",
+    "tieu_de": "Chia nhỏ 5 hình vuông",
+    "the": [
+     {
+      "loai": "chu",
+      "noi_dung": "Mỗi ô chia tiếp 9 phần"
+     }
+    ]
+   },
+   {
+    "canh": 5,
+    "khi_noi": "hai mươi góc",
+    "nhan": "Tính toán",
+    "tieu_de": "Khoét tiếp 20 góc",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "S_2 = \\left(\\dfrac{5}{9}\\right)^2 S_0"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 6,
+    "khi_noi": "Vậy diện tích",
+    "nhan": "Đáp án",
+    "tieu_de": "Diện tích còn lại",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "S_2 = \\dfrac{2500}{81} \\approx 30{,}86\\text{ dm}^2"
+      ],
+      "chot": true
+     }
+    ]
+   }
+  ]
+ },
+ "tom_tat_3_buoc": [
+  {
+   "chien_thuat": "Khoét 4 góc giữ lại 5/9 diện tích",
+   "cong_thuc": "S_1 = \\dfrac{5}{9} S_0"
+  },
+  {
+   "chien_thuat": "Lặp lại trên 5 hình vuông nhỏ",
+   "cong_thuc": "S_2 = \\left(\\dfrac{5}{9}\\right)^2 S_0"
+  },
+  {
+   "chien_thuat": "Thay diện tích ban đầu 100 dm²",
+   "cong_thuc": "S_2 = \\dfrac{2500}{81}"
+  }
+ ],
+ "sanKhauDong": {
+  "viewBox": [
+   0,
+   0,
+   920,
+   500
+  ],
+  "mo_ta": "Hình vuông 10 dm chia 3×3, khoét 4 góc, rồi khoét tiếp 20 góc tí hon",
+  "phan_tu": [
+   {
+    "loai": "grid",
+    "id": "luoi",
+    "x": 310,
+    "y": 40,
+    "w": 300,
+    "h": 300,
+    "hang": 3,
+    "cot": 3,
+    "o_khoet": [
+     0,
+     2,
+     6,
+     8
+    ],
+    "danh_so": true,
+    "danhSoTuBuoc": 3,
+    "hienTuBuoc": 1,
+    "gachBoOBuoc": [
+     2
+    ],
+    "nhanManhOBuoc": [
+     3
+    ],
+    "anTuBuoc": 4,
+    "hieuUngVao": "draw"
+   },
+   {
+    "loai": "line",
+    "id": "canh",
+    "x": 310,
+    "y": 370,
+    "x2": 610,
+    "y2": 370,
+    "nhan": "10 dm",
+    "hienTuBuoc": 1
+   },
+   {
+    "loai": "arrow",
+    "id": "mui",
+    "x": 720,
+    "y": 60,
+    "x2": 625,
+    "y2": 70,
+    "nhan": "khoét 4 góc",
+    "mau": "do",
+    "hienTuBuoc": 2,
+    "anTuBuoc": 3
+   },
+   {
+    "loai": "label",
+    "id": "s1",
+    "x": 460,
+    "y": 440,
+    "nhan": "Còn 5/9 diện tích",
+    "hienTuBuoc": 3,
+    "anTuBuoc": 4,
+    "nhanManhOBuoc": [
+     3
+    ]
+   },
+   {
+    "loai": "label",
+    "id": "s2",
+    "x": 460,
+    "y": 440,
+    "nhan": "Còn (5/9)² diện tích",
+    "hienTuBuoc": 5,
+    "nhanManhOBuoc": [
+     5,
+     6
+    ]
+   },
+   {
+    "loai": "grid",
+    "id": "nho1",
+    "x": 414,
+    "y": 44,
+    "w": 92,
+    "h": 92,
+    "hang": 3,
+    "cot": 3,
+    "o_khoet": [
+     0,
+     2,
+     6,
+     8
+    ],
+    "hienTuBuoc": 4,
+    "gachBoOBuoc": [
+     5
+    ],
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "grid",
+    "id": "nho2",
+    "x": 314,
+    "y": 144,
+    "w": 92,
+    "h": 92,
+    "hang": 3,
+    "cot": 3,
+    "o_khoet": [
+     0,
+     2,
+     6,
+     8
+    ],
+    "hienTuBuoc": 4,
+    "gachBoOBuoc": [
+     5
+    ],
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "grid",
+    "id": "nho3",
+    "x": 414,
+    "y": 144,
+    "w": 92,
+    "h": 92,
+    "hang": 3,
+    "cot": 3,
+    "o_khoet": [
+     0,
+     2,
+     6,
+     8
+    ],
+    "hienTuBuoc": 4,
+    "gachBoOBuoc": [
+     5
+    ],
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "grid",
+    "id": "nho4",
+    "x": 514,
+    "y": 144,
+    "w": 92,
+    "h": 92,
+    "hang": 3,
+    "cot": 3,
+    "o_khoet": [
+     0,
+     2,
+     6,
+     8
+    ],
+    "hienTuBuoc": 4,
+    "gachBoOBuoc": [
+     5
+    ],
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "grid",
+    "id": "nho5",
+    "x": 414,
+    "y": 244,
+    "w": 92,
+    "h": 92,
+    "hang": 3,
+    "cot": 3,
+    "o_khoet": [
+     0,
+     2,
+     6,
+     8
+    ],
+    "hienTuBuoc": 4,
+    "gachBoOBuoc": [
+     5
+    ],
+    "hieuUngVao": "pop"
+   }
+  ]
+ }
+}

@@ -407,7 +407,7 @@ def dong_goi_pha_2b(kb_2a, de_info=None):
                 b.pop("loai_canh", None)
                 b.pop("mo_ta_minh_hoa", None)
             kq_dp = du_phong_t2.cuu_kb_t2(kb)
-            nguon_hinh = "kho_manh_svg:" + str(kq_dp.get("manh") or "so_do_du_kien")
+            nguon_hinh = "kho_manh_svg:" + str(kq_dp.get("manh") or "cot_so_lieu")
             can_anh_xa_ai = bool(re.search(r"bayes|xét nghiệm|có điều kiện|cây|nhị thức|phân phối|khoanh bừa", str(kb.get("de_bai") or ""), re.I))
 
     # ---------- 2. Mảng THUC_TE: ưu tiên 16 mảnh ghép kho_manh_svg.py hoặc sân khấu 2D/3D sẵn có ----------
@@ -437,7 +437,7 @@ def dong_goi_pha_2b(kb_2a, de_info=None):
         else:
             import du_phong_t2
             kq_dp = du_phong_t2.cuu_kb_t2(kb)
-            nguon_hinh = "kho_manh_svg:" + str(kq_dp.get("manh") or "so_do_du_kien")
+            nguon_hinh = "kho_manh_svg:" + str(kq_dp.get("manh") or "cot_so_lieu")
             # Chỉ cần AI tu_sinh_svg khi đề đặc thù vượt ngoài 16 mảnh ghép (vd fractal/Koch/trải phẳng phức tạp)
             can_anh_xa_ai = bool(re.search(r"bông tuyết|koch|fractal|trải phẳng|gấp giấy|parabol|quỹ đạo|cầu vòm|bánh răng", str(kb.get("de_bai") or ""), re.I))
 

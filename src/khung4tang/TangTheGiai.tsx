@@ -358,16 +358,36 @@ export function keoTheDauVeDauBuoc(b: BuocGiai): BuocGiai {
   return {...b, the: [dau, ...b.the.slice(1)]};
 }
 
+// v103 Phần 2: thẻ KHÔNG có nội dung (công thức rỗng, chữ rỗng) không bao giờ được dựng thành hộp trống giữa màn hình
+export const theCoNoiDung = (th: TheGiai): boolean => {
+  const co = (x: unknown) => typeof x === 'string' && x.replace(/[\s.,;:!?…–—\-=]+/g, '').length > 0;
+  if (th.loai === 'cong_thuc') return (th.dong || []).some(co);
+  if (th.loai === 'chu') return co(th.noi_dung);
+  return true;   // casio / bảng biến thiên có dữ liệu riêng
+};
+const lamSachBuoc = (b: BuocGiai): BuocGiai => ({...b, the: locTheTrungTrongBuoc((b.the || []).filter(theCoNoiDung))});
+// bước hiện hành không còn thẻ nào (vd bước "Đáp án" chỉ có lời đọc) -> GIỮ cụm thẻ của bước gần nhất có thẻ (không để T3 trống)
+export function chiSoBuocCoThe(buoc: BuocGiai[], i: number): number {
+  for (let j = i; j >= 0; j--) if ((buoc[j]?.the || []).some(theCoNoiDung)) return j;
+  return -1;
+}
+
 export const TangTheGiai: React.FC<{buoc: BuocGiai[]; i: number; t: number; mau: (b: BuocGiai) => string}> = ({buoc, i, t, mau}) => {
   if (i < 0) return null;
-  const bGoc = buoc[i];
-  const b = keoTheDauVeDauBuoc({...bGoc, the: locTheTrungTrongBuoc(bGoc.the)});
-  const truocGoc = i > 0 ? buoc[i - 1] : null;
-  const truoc = truocGoc ? {...truocGoc, the: locTheTrungTrongBuoc(truocGoc.the)} : null;
+  const iThe = chiSoBuocCoThe(buoc, i);
+  if (iThe < 0) return null;
+  if (iThe < i) {
+    // giữ nguyên thẻ của bước trước, tĩnh (không đổi mốc, không nhấp nháy)
+    const bGiu = lamSachBuoc(buoc[iThe]);
+    return <DanhSachThe b={bGiu} t={t} mau={mau(buoc[iThe])} aChung={1} />;
+  }
+  const b = keoTheDauVeDauBuoc(lamSachBuoc(buoc[i]));
+  const jTruoc = i > 0 ? chiSoBuocCoThe(buoc, i - 1) : -1;
+  const truoc = jTruoc >= 0 ? lamSachBuoc(buoc[jTruoc]) : null;
   const ra = truoc ? 1 - kep01((t - b.t) / RA_TIEU_DE) : 0;
   return (
     <>
-      {truoc && ra > 0 ? <DanhSachThe b={truoc} t={t} mau={mau(truoc)} aChung={ra} /> : null}
+      {truoc && ra > 0 ? <DanhSachThe b={truoc} t={t} mau={mau(buoc[jTruoc])} aChung={ra} /> : null}
       {/* bước mới chờ thẻ cũ mờ hết rồi mới vào */}
       <DanhSachThe b={{...b, the: b.the.map((th, j) => ({...th, t: Math.max(tTheCua(b, j), b.t + (truoc ? RA_TIEU_DE : 0))}))}} t={t} mau={mau(b)} aChung={1} hoatDong tHet={i + 1 < buoc.length ? buoc[i + 1].t : undefined} />
     </>

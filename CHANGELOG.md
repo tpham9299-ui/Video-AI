@@ -674,3 +674,9 @@ Gốc treo: `chay_bp1.js` đặt `THOI_GIAN_TOI_DA_MS = 22 phút` (> timeout 20 
 - BP3 `scripts/san_khau_dong.py`: cùng cổng (bản đôi) + biên dịch sang `props.khung4tang.tuSinh` (ảnh chụp SVG mỗi bước đổi trạng thái, nhóm `skd`), ưu tiên trên mọi sân khấu mẫu cứng trong `chuanbi.khung_4_tang`.
 - `scripts/khung4tang/toan_hien_thi.py`: chặn chuỗi đẳng thức lệch (`S_2 = 100 dm^2 = 500/9 - 2000/81`, BP2 `TOAN_DANG_THUC_SAI` kích 1 lượt AI sửa, BP3 tự bỏ vế lệch theo đáp án), chuẩn `P >= 1 = 1 - P(0)` -> `P(X \ge 1) = 1 - P(X = 0)`, thẻ T3 không rỗng + bước Thử lại có phép thử số; `chot_moc_buoc` (mốc tăng nghiêm ngặt ≥1,2 s, bước chưa khớp lời = đầu âm thanh TTS của cảnh) -> số "BƯỚC n" liên tục; phụ đề `phu_de_ky_hieu` (S₀, dm²) tách khỏi TTS `doc_chi_so_tts` (S không).
 - Test: `scripts/test_san_khau_dong.py` (+ chạy `chuanbi.py --gia-lap` đầu-cuối) và `scripts/test_san_khau_dong_gs.cjs` (so khớp JS↔Python), đã vào `npm run kiem-tra`. Phần 2/2 (dựng/hoạt họa từng phần tử trong Remotion) chưa làm.
+
+## v103 Phần 2/2 (02/12/2026) — Sân khấu động toàn chiều rộng
+- Mới `src/sankhau2d/SanKhauDong.tsx` (grid khoét bật ra + đánh số, box_item bật nắp lộ thẻ/bi, tree/arrow/path vẽ nét, nhấn mạnh/gạch bỏ 0,28), nối vào `Khung4Tang` / `OutroTomTat` qua `tuSinh.dacTa`.
+- Gỡ chia đôi người que trong `du_phong_t2.py`; xóa `so_do_du_kien` → `cot_so_lieu`; `hop_the_mau` bỏ mặc định 1 hộp 4 thanh; `day_the_so` thêm khay; `tu_sinh_svg` bỏ luật nửa trái/nửa phải.
+- Outro: nhãn tự co/xuống dòng theo từ (`vuaNhanTomTat`), `DAI_CHIEN_THUAT` 36 → 48, luôn 3 thẻ; T3 không thẻ rỗng ở bước Đáp án.
+- QA `scripts/qa_san_khau_dong.py` + `qa_chup_khung.mjs`; test `test_san_khau_dong_p2.mjs` (vào `npm run kiem-tra`); cập nhật `test_viec1_tu_cuu.py`, `test_v102_3.py`.

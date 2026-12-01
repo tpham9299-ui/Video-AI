@@ -81,7 +81,7 @@ export function laThayThe(l: LopTuSinh, ds: LopTuSinh[]): boolean {
   return !!l.nhom && ds.some((x) => x !== l && x.nhom === l.nhom && x.t < l.t);
 }
 
-export type TuSinhVao = {chiLopKichBan?: boolean; viewBox?: string; lop: LopTuSinh[]; mo_ta?: string; de_bai?: string; buoc?: {t: number; text: string}[]};
+export type TuSinhVao = {dacTa?: import('./SanKhauDong').DacTaSKD | null; chiLopKichBan?: boolean; viewBox?: string; lop: LopTuSinh[]; mo_ta?: string; de_bai?: string; buoc?: {t: number; text: string}[]};
 
 const W = 800, H = 540;
 

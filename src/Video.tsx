@@ -157,15 +157,32 @@ function taoKhung4TangToiThieu(props: Props, ketThuc: number): Khung4TangVao {
   };
 }
 
-function damBaoTomTat(tomTat: DongTomTat[] | null | undefined, baiHoc: string[] | undefined, buoc: Khung4TangVao['buoc']): DongTomTat[] {
-  if (tomTat && tomTat.length) return tomTat;
-  if (baiHoc && baiHoc.length) return baiHoc.slice(0, 3).map((b, idx) => ({chien_thuat: `Ý ${idx + 1}`, cong_thuc: b}));
-  return (buoc || []).slice(0, 3).map((b, idx) => {
-    const th = b.the?.[0];
-    const ct = th && th.loai === 'cong_thuc' ? th.dong[th.dong.length - 1] || '' : th && th.loai === 'chu' ? th.noi_dung : '';
-    // v102.6: không cắt cụt tên chiến thuật ("tính cạnh góc v..."): Outro tự xuống 2 dòng / co chữ; trần 48 ký tự theo biên từ
-    return {chien_thuat: lamSachChu(b.tieu_de || b.nhan || `Bước ${idx + 1}`, 48), cong_thuc: ct};
-  });
+// v103 Phần 2 (video_2 00:56 Outro trống): LUÔN đủ 3 thẻ tóm tắt có nội dung — bỏ dòng rỗng / trùng, bù lần lượt từ
+// bài học rút ra rồi từ các bước giải (bước có công thức trước), cuối cùng là dòng đáp số.
+const coChu = (x: unknown) => typeof x === 'string' && x.replace(/[\s.,;:!?…–—-]+/g, '').length > 0;
+export function damBaoTomTat(tomTat: DongTomTat[] | null | undefined, baiHoc: string[] | undefined, buoc: Khung4TangVao['buoc'], dapAn?: string): DongTomTat[] {
+  const ra: DongTomTat[] = [];
+  const daCo = new Set<string>();
+  const them = (d: DongTomTat) => {
+    if (ra.length >= 3 || !d || (!coChu(d.chien_thuat) && !coChu(d.cong_thuc))) return;
+    const ct = coChu(d.chien_thuat) ? d.chien_thuat : `Ý ${ra.length + 1}`;
+    const khoa = `${ct}|${d.cong_thuc || ''}`.toLowerCase().replace(/\s+/g, ' ');
+    if (daCo.has(khoa)) return;
+    daCo.add(khoa);
+    ra.push({...d, chien_thuat: ct});
+  };
+  (tomTat || []).forEach(them);
+  (baiHoc || []).forEach((b) => them({chien_thuat: `Ý ${ra.length + 1}`, cong_thuc: b}));
+  const ds = [...(buoc || [])];
+  const congThuc = (b: Khung4TangVao['buoc'][number]) => {
+    const th = (b.the || []).find((x) => (x.loai === 'cong_thuc' && x.dong?.some(coChu)) || (x.loai === 'chu' && coChu(x.noi_dung)));
+    return th && th.loai === 'cong_thuc' ? [...th.dong].reverse().find(coChu) || '' : th && th.loai === 'chu' ? th.noi_dung : '';
+  };
+  // v102.6: không cắt cụt tên chiến thuật ("tính cạnh góc v..."): Outro tự xuống 2 dòng / co chữ; trần 48 ký tự theo biên từ
+  [...ds.filter((b) => congThuc(b)), ...ds.filter((b) => !congThuc(b))].forEach((b, idx) =>
+    them({chien_thuat: lamSachChu(b.tieu_de || b.nhan || `Bước ${idx + 1}`, 48), cong_thuc: congThuc(b)}));
+  if (dapAn) them({chien_thuat: 'Chốt đáp số', cong_thuc: dapAn});
+  return ra;
 }
 
 // v102.6: mốc giữa bước ĐÁP ÁN (bước cuối có nhãn đáp án / kết luận, không phải "Thử lại") -> Outro tự sinh giữ đúng trạng thái
@@ -233,7 +250,7 @@ const NoiDung4Tang: React.FC<Props> = (props) => {
   const monHinhHoc = laHinhKhongGian ? 'HINH_KHONG_GIAN' : 'HINH_PHANG';
   const amNhac = React.useMemo(() => taoAmLuongNhac(props), [canh, tongFrame, fps, props.amLuongNhac]);
   const cau = React.useMemo(() => canh.flatMap((c) => c.cau.map((x) => ({text: x.text, bat: c.batDau / fps + x.bat, ket: c.batDau / fps + x.ket}))), [canh, fps]);
-  const tomTatChuan = React.useMemo(() => damBaoTomTat(k.tomTat, props.baiHoc, k.buoc), [k.tomTat, props.baiHoc, k.buoc]);
+  const tomTatChuan = React.useMemo(() => damBaoTomTat(k.tomTat, props.baiHoc, k.buoc, props.dapAn), [k.tomTat, props.baiHoc, k.buoc, props.dapAn]);
   const canhCuoi = React.useMemo(() => (tomTatChuan.length ? chuanHoaCanh3DV(k.canh3dv, [...(k.buoc || [])].map((b) => b.t).sort((x, y) => x - y), Math.max(1, ketThuc) / fps).canh : null), [tomTatChuan, k.canh3dv, k.buoc, ketThuc, fps]);
   const sfx = React.useMemo(() => suKienSfx4Tang(k, Math.max(1, ketThuc) / fps), [k, ketThuc, fps]);
   return (

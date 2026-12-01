@@ -1271,6 +1271,11 @@ def day_the_so(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
             ten = str(nhan_nhom[gi]) if gi < len(nhan_nhom) else "Nhóm %d" % (gi + 1)
             out += _pill(gx0 + wg / 2.0, gy0 - 24 * s, ten, s * 0.9, vien=mk, mau_chu=mk, toi_da=14)
             x_dau += wg + cach * s
+        # v103 Phần 2: khay đỡ chung dưới các nhóm thẻ (vật thể thật, không phải hộp nhãn)
+        ky = y + cao_nhom * s / 2.0 + 18 * s
+        kw = (tong + 30) * s
+        out += _poly([(x - kw / 2.0, ky), (x + kw / 2.0, ky), (x + kw / 2.0 - 14 * s, ky + 16 * s), (x - kw / 2.0 + 14 * s, ky + 16 * s)],
+                     MAU["mat"], _m(vien), max(1.6, 2.2 * s), fo=0.85)
     else:
         nhan_ds = ds_the_hien(n)
         cw, ch, khe = 50.0, 66.0, 10.0
@@ -1290,6 +1295,11 @@ def day_the_so(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
                     out += _circle((cx + d * s, cy), 3.6 * s, MAU["chu_mo"])
                 continue
             out += _the_nho(cx, cy, cw * s, ch * s, so, s, vien=vien, sang=so in sang)
+        # v103 Phần 2: khay đỡ thẻ (vật thể thật, không phải hộp nhãn) -> sân khấu toàn chiều rộng không cần người que bên cạnh
+        ky = y + (cao / 2.0 + 10) * s
+        kw = (tong + 40) * s
+        out += _poly([(x - kw / 2.0, ky), (x + kw / 2.0, ky), (x + kw / 2.0 - 14 * s, ky + 16 * s), (x - kw / 2.0 + 14 * s, ky + 16 * s)],
+                     MAU["mat"], _m(vien), max(1.6, 2.2 * s), fo=0.85)
         try:
             k = int(g.get("k") or 0)
         except (TypeError, ValueError):
@@ -1308,7 +1318,7 @@ def hop_the_mau(x, y, scale=1.0, nhan="", gia_tri=None, mau=None):
                "chon": [chỉ số hộp, "do"] (phần tử được rút nổi lên), "tren": "pill trên"}"""
     s0 = float(scale or 1.0)
     g = _gt_dict(gia_tri)
-    hop = [h for h in (g.get("hop") or []) if isinstance(h, dict)][:4] or [{"ten": "Hộp", "do": 2, "xanh": 2}]
+    hop = [h for h in (g.get("hop") or []) if isinstance(h, dict)][:4] or [{"ten": "Hộp 1", "do": 1, "xanh": 1}, {"ten": "Hộp 2", "do": 1, "xanh": 1}]   # v103 P2: bỏ "1 hộp 4 thanh màu tĩnh"
     sang = g.get("sang")
     chon = g.get("chon") if isinstance(g.get("chon"), (list, tuple)) and len(g.get("chon")) >= 2 else None
     wb, hb, cach = 116.0, 104.0, 26.0

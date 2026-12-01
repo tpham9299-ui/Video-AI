@@ -196,7 +196,8 @@ def _trong_so_truc_quan(p):
     if loai == "grid":
         hang, cot = _so(p.get("hang")) or 0, _so(p.get("cot")) or 0
         return int(min(4, max(0, hang) * max(0, cot)))
-    if loai == "box_item" and any(str(b).strip() for b in (p.get("bi") if isinstance(p.get("bi"), list) else [])):
+    if loai == "box_item" and any(str(b if not isinstance(b, dict) else b.get("mau") or "").strip()
+                                  for b in (p.get("bi") if isinstance(p.get("bi"), list) else []) + (p.get("the") if isinstance(p.get("the"), list) else [])):
         return 2   # hộp + các viên bi bên trong (vật thể thật của đề)
     return 1
 
@@ -278,6 +279,7 @@ def kiem_san_khau_dong(sk, so_buoc=None):
             buoc_doi.add(ht)
         buoc_doi.update(_ds_buoc(p.get("nhanManhOBuoc")))
         buoc_doi.update(_ds_buoc(p.get("gachBoOBuoc")))
+        buoc_doi.update(b for b in _ds_buoc(p.get("anTuBuoc")) + _ds_buoc(p.get("danhSoTuBuoc")) if b > 1)   # v103 Phần 2
         for d in p.get("doiTrangThai") or []:
             if isinstance(d, dict) and str(d.get("trang_thai")) in TRANG_THAI:
                 buoc_doi.update(_ds_buoc(d.get("buoc")))
@@ -346,14 +348,23 @@ def _trang_thai_hop(p, s):
     return tt
 
 
+def _an_tu(p):
+    """v103 Phần 2: `anTuBuoc` — phần tử rút khỏi sân khấu từ bước này (vd. hình lớn nhường chỗ 5 hình nhỏ)."""
+    n = _so(p.get("anTuBuoc"))
+    return int(n) if n is not None and int(n) > _hien_tu(p) else None
+
+
 def _trang_thai(p, s):
     gb = _ds_buoc(p.get("gachBoOBuoc"))
-    return (_hien_tu(p) <= s, s in _ds_buoc(p.get("nhanManhOBuoc")), bool(gb) and min(gb) <= s,
-            _trang_thai_hop(p, s) if p.get("loai") == "box_item" else "")
+    an = _an_tu(p)
+    so_tu = _so(p.get("danhSoTuBuoc"))
+    return (_hien_tu(p) <= s and (an is None or s < an), s in _ds_buoc(p.get("nhanManhOBuoc")), bool(gb) and min(gb) <= s,
+            _trang_thai_hop(p, s) if p.get("loai") == "box_item" else "",
+            bool(p.get("danh_so")) and s >= max(_hien_tu(p), int(so_tu) if so_tu is not None else 0))
 
 
 def _ve(p, s, ds_id):
-    hien, sang, gach, tt = _trang_thai(p, s)
+    hien, sang, gach, tt, co_so = _trang_thai(p, s)
     if not hien:
         return ""
     loai = p["loai"]
@@ -422,7 +433,7 @@ def _ve(p, s, ds_id):
             cm, cd, cmo = (MAU["ket"], 6, 0.30) if sang else ((MAU["ket"], 4, 0.26) if k in to else (mau, 3, 0.14))
             ra.append('<rect x="%s" y="%s" width="%s" height="%s" fill="%s" fill-opacity="%s" stroke="%s" stroke-width="%s"/>'
                       % (_X(ox), _Y(oy), _L(cw), _L(ch), cm, cmo, cm, cd))
-            if p.get("danh_so") and k not in khoet:   # đánh số các ô CÒN LẠI (ô sẽ khoét không mang số)
+            if co_so and k not in khoet:   # đánh số các ô CÒN LẠI (ô sẽ khoét không mang số)
                 so_thu_tu += 1
                 if min(cw, ch) >= CO_CHU * 1.3:
                     ra.append(_chu(ox + cw / 2, oy + ch / 2 + CO_CHU * 0.35, so_thu_tu))
@@ -559,7 +570,15 @@ def gan_san_khau_dong(kb, buoc, t_het_de, tong):
     if lop and lop[0]["t"] == 0.0:
         lop[0]["hienDeDen"] = round(float(t_het_de or 0), 3)
     lop.sort(key=lambda l: l["t"])
-    return {"viewBox": "0 0 800 540", "lop": lop, "chiLopKichBan": True, "sanKhauDong": True,
+    # v103 Phần 2: đặc tả gốc + mốc từng bước cho bộ dựng động src/sankhau2d/SanKhauDong.tsx (lớp SVG trên giữ làm bản dự phòng / kiểm DOM)
+    moc = []
+    for j in range(n):
+        t0 = float(buoc[j]["t"])
+        t1 = float(buoc[j + 1]["t"]) if j + 1 < n else float(tong)
+        moc.append(0.0 if j == 0 else round(min(t0 + 0.25, max(t0, t1 - 0.4)), 3))
+    dac_ta = {"phan_tu": [p for p in sk["phan_tu"] if isinstance(p, dict) and p.get("loai") in LOAI], "moc": moc,
+              "hetDe": round(float(t_het_de or 0), 3)}
+    return {"viewBox": "0 0 800 540", "lop": lop, "chiLopKichBan": True, "sanKhauDong": True, "dacTa": dac_ta,
             **({"mo_ta": str(sk["mo_ta"])[:120]} if sk.get("mo_ta") else {})}, ""
 
 
