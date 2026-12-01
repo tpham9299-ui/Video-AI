@@ -24,6 +24,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
+      # v102.8: trần thời gian TỔNG của chay_bp1.js (dừng chủ động, log rõ chặng/model/mã lỗi, thoát mã 3) < timeout-minutes 20
+      BP2_HAN_CHOT_PHUT: '14'
+      # trần MỘT lời gọi HTTP Gemini (giây); mỗi lượt chờ retry 429/503 tối đa 20 s (scripts/bophan1/han_chot.cjs)
+      GEMINI_TIMEOUT_GIAY: '150'
       GEMINI_KEYS: ${{ secrets.GEMINI_KEYS }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
@@ -33,7 +37,8 @@ jobs:
       ID_DE: ${{ inputs.id }}
       BP1_VIEC: kich_ban
     steps:
-      - uses: actions/checkout@v4
+      # v102.8: action chạy trên Node.js 24 (hết cảnh báo Node.js 20 đã lỗi thời)
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             /*.gs
@@ -63,9 +68,9 @@ jobs:
             mau
           sparse-checkout-cone-mode: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Tải ảnh đề từ Drive (nếu có)
         if: ${{ env.RCLONE_CONF != '' }}
@@ -80,6 +85,8 @@ jobs:
           if [ -n "$F" ]; then echo "BP1_ANH=$PWD/anh_de/$F" >> "$GITHUB_ENV"; echo "Đã tải ảnh đề: $F"; fi
 
       - name: Xây dựng & duyệt kịch bản
+        # lưới an toàn thứ 2: trần tổng nội bộ 14 phút; bước này bị cắt ở 16 phút -> vẫn còn >= 3 phút cho bước báo kết quả
+        timeout-minutes: 16
         run: node scripts/bophan1/chay_bp1.js
 
       - name: In kết quả chạy thử
@@ -97,7 +104,11 @@ jobs:
           PY
 
       - name: Gửi kết quả về Apps Script
-        if: ${{ always() && env.APPS_SCRIPT_URL != '' && env.ID_DE != '' }}
+        # chạy cả khi bước trước thất bại (failure) hoặc job bị hủy / quá giờ (cancelled) -> không bao giờ im lặng
+        if: ${{ (failure() || cancelled() || success()) && env.APPS_SCRIPT_URL != '' && env.ID_DE != '' }}
+        timeout-minutes: 3
+        env:
+          TRANG_THAI_JOB: ${{ job.status }}
         run: |
           python3 - <<'PY'
           import json, os
@@ -106,7 +117,7 @@ jobs:
               d = json.load(open("ket_qua_bp1.json", encoding="utf8"))
           else:
               d = {"id": os.environ["ID_DE"], "ok": False, "hang": None,
-                   "loi": "Workflow viet-kich-ban gap su co (" + run_url + ")"}
+                   "loi": "Workflow viet-kich-ban gap su co [" + os.environ.get("TRANG_THAI_JOB", "") + "] (" + run_url + ")"}
           if os.path.exists("/tmp/gemini_key_hong.json"):
               try: d["key_hong"] = json.load(open("/tmp/gemini_key_hong.json", encoding="utf8"))
               except Exception: pass
@@ -128,7 +139,7 @@ jobs:
             if echo "$KQ" | grep -Eq '"ok" *: *true'; then exit 0; fi
             if echo "$KQ" | grep -q 'KHONG_TIM_THAY'; then exit 0; fi
             if echo "$KQ" | grep -q 'SAI_TOKEN'; then exit 1; fi
-            if echo "$KQ" | grep -q 'BAN'; then sleep 45; continue; fi
+            if echo "$KQ" | grep -q 'BAN'; then sleep 20; continue; fi
             if [ "$lan" -ge 3 ]; then break; fi
             sleep $((lan * 10))
           done

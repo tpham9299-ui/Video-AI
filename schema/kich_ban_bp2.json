@@ -566,5 +566,182 @@
         "canh_3d_vector": {"type": "STRING", "description": "JSON của khung4tang.canh_3d_vector nếu khớp 8 khuôn 3D."}
       }
     }
+  },
+  "san_khau_dong": {
+    "type": "OBJECT",
+    "required": [
+      "mo_ta",
+      "phan_tu"
+    ],
+    "properties": {
+      "mo_ta": {
+        "type": "STRING"
+      },
+      "phan_tu": {
+        "type": "ARRAY",
+        "items": {
+          "type": "OBJECT",
+          "required": [
+            "loai",
+            "id",
+            "hienTuBuoc"
+          ],
+          "properties": {
+            "loai": {
+              "type": "STRING",
+              "enum": [
+                "rect",
+                "circle",
+                "polygon",
+                "line",
+                "path",
+                "arrow",
+                "grid",
+                "box_item",
+                "tree_node",
+                "label"
+              ]
+            },
+            "id": {
+              "type": "STRING"
+            },
+            "x": {
+              "type": "NUMBER"
+            },
+            "y": {
+              "type": "NUMBER"
+            },
+            "w": {
+              "type": "NUMBER"
+            },
+            "h": {
+              "type": "NUMBER"
+            },
+            "r": {
+              "type": "NUMBER"
+            },
+            "x2": {
+              "type": "NUMBER"
+            },
+            "y2": {
+              "type": "NUMBER"
+            },
+            "diem": {
+              "type": "ARRAY",
+              "items": {
+                "type": "NUMBER"
+              }
+            },
+            "d": {
+              "type": "STRING"
+            },
+            "hang": {
+              "type": "INTEGER"
+            },
+            "cot": {
+              "type": "INTEGER"
+            },
+            "o_khoet": {
+              "type": "ARRAY",
+              "items": {
+                "type": "INTEGER"
+              }
+            },
+            "o_to": {
+              "type": "ARRAY",
+              "items": {
+                "type": "INTEGER"
+              }
+            },
+            "danh_so": {
+              "type": "BOOLEAN"
+            },
+            "trang_thai": {
+              "type": "STRING",
+              "enum": [
+                "dong",
+                "mo",
+                "bi_loai",
+                "chon"
+              ]
+            },
+            "doiTrangThai": {
+              "type": "ARRAY",
+              "items": {
+                "type": "OBJECT",
+                "required": [
+                  "buoc",
+                  "trang_thai"
+                ],
+                "properties": {
+                  "buoc": {
+                    "type": "INTEGER"
+                  },
+                  "trang_thai": {
+                    "type": "STRING",
+                    "enum": [
+                      "dong",
+                      "mo",
+                      "bi_loai",
+                      "chon"
+                    ]
+                  }
+                }
+              }
+            },
+            "bi": {
+              "type": "ARRAY",
+              "items": {
+                "type": "STRING"
+              }
+            },
+            "cha": {
+              "type": "STRING"
+            },
+            "xac_suat": {
+              "type": "STRING"
+            },
+            "nhan": {
+              "type": "STRING"
+            },
+            "mau": {
+              "type": "STRING",
+              "enum": [
+                "cyan",
+                "vang",
+                "do",
+                "xanh_la",
+                "xam",
+                "trang"
+              ]
+            },
+            "hienTuBuoc": {
+              "type": "INTEGER"
+            },
+            "nhanManhOBuoc": {
+              "type": "ARRAY",
+              "items": {
+                "type": "INTEGER"
+              }
+            },
+            "gachBoOBuoc": {
+              "type": "ARRAY",
+              "items": {
+                "type": "INTEGER"
+              }
+            },
+            "hieuUngVao": {
+              "type": "STRING",
+              "enum": [
+                "fade",
+                "pop",
+                "slide_out",
+                "draw"
+              ]
+            }
+          }
+        }
+      }
+    }
   }
 }

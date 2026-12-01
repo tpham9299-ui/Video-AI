@@ -1187,8 +1187,14 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
       }
       // v99.2: hợp đồng hình của BP0 (san_khau_dich / kich_ban_hinh / nut_that) -> kb để SanKhau.gs + chuanbi.py cùng đọc
       if (kb && typeof apHopDongVaoKb_ === 'function') apHopDongVaoKb_(kb, r);
+      // v103: SÂN KHẤU ĐỘNG khớp đề (TT / VD) — Gemini đặc tả đối tượng thật của đề (SanKhau.gs lapSanKhauDong_), cổng kiểm định
+      // + vá tối đa 2 lần kèm lý do; đạt thì Tầng 2 dựng từ đặc tả này, KHÔNG gọi thêm tu_sinh_svg / hình mẫu cứng.
+      if (kb && kb.khung4tang && typeof lapSanKhauDong_ === 'function' && laBaiSanKhauDong_(r, kb) && !kb.skd_da_thu && conDuGoiGemini_()) {
+        try { lapSanKhauDong_(kb, r, sn); } catch (eSkd) { if (/^(HET_HAN_MUC|QUA_TAI|HET_GIO|KHO_GITHUB_KHONG_KHA_DUNG)$/.test(String(eSkd.message))) { luuNhapKichBan_(r.id, kb); throw eSkd; } }
+      }
+      var coSkd_ = function () { return typeof coSanKhauDongHopLe_ === 'function' && coSanKhauDongHopLe_(kb); };
       // v99.1: đề thực tế giàu hình ảnh / dạng lạ -> sân khấu tự sinh 2.5D (tối đa 1 lần vá khi thiếu hình, rồi tự cứu tất định)
-      if (kb && kb.khung4tang && typeof dungTuSinh_ === 'function' && dungTuSinh_(r, kb) && !(kb.khung4tang.tu_sinh || {}).ma && !kb.tu_sinh_da_thu && conDuGoiGemini_()) {
+      if (kb && kb.khung4tang && typeof dungTuSinh_ === 'function' && dungTuSinh_(r, kb) && !(kb.khung4tang.tu_sinh || {}).ma && !kb.tu_sinh_da_thu && !coSkd_() && conDuGoiGemini_()) {
         var coTsDau = false;
         try { coTsDau = lapTuSinh_(kb, r, sn, {toiDaVa: 1, mauNgan: true}); } catch (eTs) { if (/^(HET_HAN_MUC|QUA_TAI|HET_GIO|KHO_GITHUB_KHONG_KHA_DUNG)$/.test(String(eTs.message))) { luuNhapKichBan_(r.id, kb); throw eTs; } }
         if (!coTsDau) daSuaThieuHinh = true;
@@ -1198,13 +1204,17 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
         catch (eBV) { if (kb && kb.canh) luuNhapKichBan_(r.id, kb); throw eBV; }
         chuanBiKichBan_(kb, r, ctxSua);
         // v102: đề THUC_TE không khớp 8 khuôn 3D đã được tuSuaKhung4Tang_ chuyển sang tu_sinh_svg -> gọi lapTuSinh_ tối đa 1 lần
-        if (kb && kb.khung4tang && typeof dungTuSinh_ === 'function' && dungTuSinh_(r, kb) && !(kb.khung4tang.tu_sinh || {}).ma && !kb.tu_sinh_da_thu && !daSuaThieuHinh && conDuGoiGemini_()) {
+        if (kb && kb.khung4tang && typeof dungTuSinh_ === 'function' && dungTuSinh_(r, kb) && !(kb.khung4tang.tu_sinh || {}).ma && !kb.tu_sinh_da_thu && !daSuaThieuHinh && !coSkd_() && conDuGoiGemini_()) {
           var coTsVong = false;
           try { coTsVong = lapTuSinh_(kb, r, sn, {toiDaVa: 0, mauNgan: true}); } catch (eTsV) { if (/^(HET_HAN_MUC|QUA_TAI|HET_GIO|KHO_GITHUB_KHONG_KHA_DUNG)$/.test(String(eTsV.message))) { luuNhapKichBan_(r.id, kb); throw eTsV; } }
           daSuaThieuHinh = true;
           if (coTsVong) chuanBiKichBan_(kb, r, ctxSua);
         }
         dg = danhGiaKichBan_(kb, r.dap_an, r.mon, hinhDe, spham, r.de_bai, r.lop);
+        // v103: chuỗi đẳng thức hai vế lệch trên thẻ T3 (100 = 500/9 - 2000/81) -> 1 lượt AI sửa; còn sót thì BP3 tự bỏ vế lệch
+        if (typeof loiDangThucKb_ === 'function') dg.nang = dg.nang.concat(loiDangThucKb_(kb));
+        // v103: sanKhauDong hợp lệ = Tầng 2 có hình khớp đề theo từng bước -> không coi là t2_trong / 3D rỗng
+        if (coSkd_()) dg.nang = dg.nang.filter(function (x) { return !/^(?:t2_trong|KHUNG4TANG_3D_RONG|hinh_dung_im)/.test(String(x)); });
         // Chống thiếu hình Tầng 2 & chống đốt quota key:
         //  - Gặp KHUNG4TANG_3D_RONG -> tự chuyển tuyến ngay sang tu_sinh_svg (tuyệt đối không bắt AI sửa 8 khuôn 3D).
         //  - Với KHUNG4TANG_3D_RONG / t2_trong / hinh_dung_im -> gọi AI sửa tối đa 1 lần (kèm khung mẫu kho_manh_svg < 15 dòng);
@@ -1230,7 +1240,7 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
         if (!dg.nang.length) break;
         // v102.2: chỉ tốn 1 lượt AI sửa khi còn lỗi CỬA CỨNG hoặc lỗi hiển thị (TeX / mã thô); lỗi mềm khác để máy tự vá + cảnh báo
         var locVong = typeof locCuaCungBP2_ === 'function' ? locCuaCungBP2_(dg.nang) : {chan: dg.nang, mem: []};
-        if (!locVong.chan.length && !dg.nang.some(function (x) { return /^(?:TEX_|MA_THO_HIEN_THI)/.test(String(x)); })) break;
+        if (!locVong.chan.length && !dg.nang.some(function (x) { return /^(?:TEX_|MA_THO_HIEN_THI|TOAN_DANG_THUC_SAI)/.test(String(x)); })) break;
         var chiLoiTex = dg.nang.every(function (x) { return /^TEX_/.test(String(x)); });
         if (chiLoiTex && daSuaTexAI) break;
         if (lanSua >= maxSua) break;
@@ -1244,7 +1254,11 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
           if (/^(HET_HAN_MUC|QUA_TAI|HET_GIO|KHO_GITHUB_KHONG_KHA_DUNG)$/.test(String(eS.message))) { luuNhapKichBan_(r.id, kb); throw eS; }
           nhatKy_('KICH_BAN_SUA', r.id + ': Gemini sửa lỗi (' + String(eS.message).slice(0, 120) + ')');
         }
-        if (kbMoi && Array.isArray(kbMoi.canh) && kbMoi.canh.length) kb = kbMoi;
+        if (kbMoi && Array.isArray(kbMoi.canh) && kbMoi.canh.length) {
+          var skdCu = kb && kb.sanKhauDong;   // v103: lượt sửa kịch bản không làm mất sân khấu động đã qua cổng kiểm định
+          kb = kbMoi;
+          if (skdCu && !kb.sanKhauDong) { kb.sanKhauDong = skdCu; kb.skd_da_thu = true; }
+        }
         lanSua++;
       }
       // v102.2 CẮT GIẢM CỔNG CHẶN: chỉ lỗi thuộc 3 cửa cứng (cấu trúc / bộ giải hình, đáp án sai, vượt lớp rõ rệt) mới loại bài;
@@ -1314,6 +1328,7 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
       // Cổng lọc sớm (Pre-flight Gate) trước khi lưu CO_KICH_BAN (chỉ Khung4Tang ngắn; bỏ qua HINH_PHANG / HINH_KHONG_GIAN / -10P)
       if (typeof congLocSomBP2_ === 'function') {
         var loiPF = congLocSomBP2_(kb, r);
+        if (coSkd_()) loiPF = loiPF.filter(function (x) { return !/^(?:t2_trong|KHUNG4TANG_3D_RONG|hinh_dung_im)/.test(String(x)); });
         var thieuT2PF = loiPF.some(function (x) { return /^(?:t2_trong|KHUNG4TANG_3D_RONG|hinh_dung_im)/.test(String(x)); });
         if (thieuT2PF && kb.khung4tang) {
           kb.san_khau_dich = 'tu_sinh_svg';

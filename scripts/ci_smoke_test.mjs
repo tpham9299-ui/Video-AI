@@ -323,7 +323,7 @@ for (const wf of wfFiles) {
   }
 
   if (rule.canCallback) {
-    const coCb = /if:\s*\$\{\{\s*(?:always|failure)\(\)/.test(txt) && txt.includes('APPS_SCRIPT_URL');
+    const coCb = /if:\s*\$\{\{\s*\(?\s*(?:always|failure)\(\)/.test(txt) && txt.includes('APPS_SCRIPT_URL');
     const coRunUrl = txt.includes('run_url');
     const coRetry = txt.includes('--retry 3');
     kiem(

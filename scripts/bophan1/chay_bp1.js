@@ -12,7 +12,46 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const os = require('os');
-const {execFileSync} = require('child_process');
+const {execFileSync, spawnSync} = require('child_process');
+// v102.8: TRẦN THỜI GIAN TỔNG (mặc định 14 phút < timeout-minutes 20 của job) + log có mốc giờ / giây đã chạy cho từng chặng
+const {taoHanChot, docGiayGoi} = require('./han_chot.cjs');
+const HC = taoHanChot();
+const GIAY_GOI = docGiayGoi();
+const _logGoc = console.log.bind(console);
+const _loiGoc = console.error.bind(console);
+console.log = (...a) => _logGoc(HC.tg(), ...a);
+console.error = (...a) => _loiGoc(HC.tg(), ...a);
+// Hết trần tổng -> ném đúng mã 'HET_GIO' mà mã .gs đã coi là "không phải lỗi của đề" (rethrow ở mọi tầng, giữ bản nháp)
+function hetGio(lyDo) {
+  HC.danhDauHet(lyDo);
+  console.log('⛔ HET_HAN_CHOT: ' + lyDo + ' | ' + HC.moTa());
+  const e = new Error('HET_GIO');
+  e.hanChot = true;
+  return e;
+}
+// Trình Python dùng được (dò MỘT lần, có timeout) -> không còn thử lại 'python' sau khi 'python3' đã chạy quá giờ
+const DS_PY = ['python3', 'python'].filter((py) => {
+  try { return spawnSync(py, ['--version'], {timeout: 5000, stdio: 'ignore'}).status === 0; } catch (e) { return false; }
+}).slice(0, 1);
+if (!DS_PY.length) DS_PY.push('python3');
+// Mọi tiến trình con Python: timeout = min(mong muốn, thời gian còn lại - lề), hết giờ -> SIGKILL (không để treo / mồ côi)
+function chayPython(py, tepDay, args, input, muonMs, extraEnv) {
+  const tep = path.basename(tepDay);
+  if (!HC.du(5000)) throw hetGio('không đủ thời gian chạy ' + tep);
+  const t0 = Date.now();
+  const tmo = HC.timeout(muonMs, 2000);
+  try {
+    const ra = execFileSync(py, [tepDay, ...args],
+      {input, timeout: tmo, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'], env: {...process.env, ...(extraEnv || {})}});
+    console.log(`PY_XONG: ${tep} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    return ra;
+  } catch (e) {
+    const quaGio = e && (e.code === 'ETIMEDOUT' || e.signal === 'SIGKILL');
+    console.log(`PY_${quaGio ? 'QUA_GIO' : 'LOI'}: ${tep} ${((Date.now() - t0) / 1000).toFixed(1)}s (timeout ${(tmo / 1000).toFixed(0)}s, mã ${String(e && (e.status ?? e.signal ?? e.code))})`);
+    if (quaGio && !HC.du(5000)) throw hetGio('tiến trình con ' + tep + ' chạy tới trần thời gian tổng');
+    throw e;
+  }
+}
 
 const GOC = path.resolve(__dirname, '..', '..');
 const RA = process.env.BP1_RA || path.join(GOC, 'ket_qua_bp1.json');
@@ -77,6 +116,8 @@ const thuMuc = {
 let vongKey = 0;
 function goiTho(model, bodies, tungModel = false, cheDo = 'nang') {
   if (GIA_LAP) return bodies.map(giaLapGemini);
+  // v102.8: trước MỖI lượt gọi Gemini kiểm trần tổng; không đủ ~15 s -> dừng chủ động (không chờ GitHub giết ở 20m0s)
+  if (!HC.du(15000)) throw hetGio(`không đủ thời gian gọi Gemini ${model || '(tự chọn)'} [${cheDo}]`);
   const t = path.join(os.tmpdir(), `bp1_${process.pid}_${Date.now()}.json`);
   // Danh sách model linh hoạt: tự động đổi model ngay trong tiến trình gọi khi gặp lỗi (404, 400, 429 hết ngày, 500, 503, mạng)
   const ch = de.cau_hinh || {};
@@ -84,11 +125,28 @@ function goiTho(model, bodies, tungModel = false, cheDo = 'nang') {
   // v98.2: không nối model cố định - goi_gemini.js tự ghép danh sách sống (ListModels) + dự phòng sạch
   const models = [...new Set([model, ...dsCauHinh].map((x) => String(x || '').trim()).filter(Boolean))];
   const hedgeGiay = String(ch.GOI_DU_PHONG_SONG_SONG).toUpperCase() === 'TAT' ? 0 : Number(ch.GIAY_GOI_DU_PHONG) || 0;
-  fs.writeFileSync(t, JSON.stringify({model, models, bodies, keys, batDauKey: vongKey, hedgeGiay, tungModel, cheDo}), {mode: 0o600});
+  // hanChotMs: goi_gemini.js tự dừng mọi fetch / lượt chờ trước mốc này; gioiHanGiay: trần MỘT lời gọi HTTP
+  fs.writeFileSync(t, JSON.stringify({model, models, bodies, keys, batDauKey: vongKey, hedgeGiay, tungModel, cheDo,
+    gioiHanGiay: GIAY_GOI, hanChotMs: HC.hanMs - 4000}), {mode: 0o600});
+  const keyDau = vongKey;
   vongKey = (vongKey + bodies.length) % Math.max(1, keys.length);
+  const t0 = Date.now();
+  HC.ghiGoi(model || '(tự chọn)');
+  console.log(`GEMINI_GOI: model=${model || '(tự chọn)'} chế độ=${cheDo} key bắt đầu #${keyDau + 1}/${keys.length} | ${bodies.length} yêu cầu | chặng: ${HC.chang || '(chưa rõ)'}`);
   try {
-    return JSON.parse(execFileSync(process.execPath, [path.join(__dirname, 'goi_gemini.js'), t], {maxBuffer: 64 * 1024 * 1024, timeout: 330000}).toString());
+    const kq = JSON.parse(execFileSync(process.execPath, [path.join(__dirname, 'goi_gemini.js'), t],
+      {maxBuffer: 64 * 1024 * 1024, timeout: HC.timeout(330000, 1000), killSignal: 'SIGKILL'}).toString());
+    const cuoi = kq.find((x) => !x.ok) || kq[kq.length - 1] || {};
+    HC.ghiGoi(cuoi.model || model, cuoi.ok ? 'HTTP ' + cuoi.code : 'HTTP ' + cuoi.code + ' ' + String(cuoi.raw || '').replace(/\s+/g, ' ').slice(0, 80));
+    console.log(`GEMINI_XONG: ${((Date.now() - t0) / 1000).toFixed(1)}s -> ` + kq.map((x) => (x.ok ? 'OK ' : 'HTTP ' + x.code + ' ') + (x.model || '')).join(', '));
+    if (kq.some((x) => x && x.raw === 'HET_GIO_TONG')) throw hetGio('goi_gemini.js dừng ở trần thời gian tổng');
+    return kq;
   } catch (e) {
+    if (e && e.hanChot) throw e;
+    const quaGio = e && (e.code === 'ETIMEDOUT' || e.signal === 'SIGKILL');
+    console.log(`GEMINI_LOI_TIEN_TRINH: ${((Date.now() - t0) / 1000).toFixed(1)}s ${quaGio ? '(quá giờ, đã SIGKILL)' : ''} ${String(e && e.message).slice(0, 160)}`);
+    if (quaGio && !HC.du(15000)) throw hetGio('tiến trình gọi Gemini chạy tới trần thời gian tổng');
+    HC.ghiGoi(model, 'LOI_TIEN_TRINH');
     return bodies.map(() => ({ok: false, code: 0, raw: 'LOI_TIEN_TRINH: ' + String(e.message).slice(0, 200)}));
   } finally {
     try { fs.unlinkSync(t); } catch (e) {}
@@ -98,12 +156,12 @@ function goiTho(model, bodies, tungModel = false, cheDo = 'nang') {
 /* ---------------- dịch vụ Apps Script giả lập ---------------- */
 const ngu = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.max(0, ms));
 function kiemSanKhauPython(kb, options) {
-  for (const py of ['python3', 'python']) {
+  for (const py of DS_PY) {
     try {
-      const ra = execFileSync(py, [path.join(GOC, 'scripts', 'tu_sinh_svg.py'), '-', '--chi-kiem', ...options],
-        {input: JSON.stringify(kb), timeout: 30000, stdio: ['pipe', 'pipe', 'pipe'], env: {...process.env, PYTHONIOENCODING: 'utf-8'}});
+      const ra = chayPython(py, path.join(GOC, 'scripts', 'tu_sinh_svg.py'), ['-', '--chi-kiem', ...options], JSON.stringify(kb), 30000, {PYTHONIOENCODING: 'utf-8'});
       return JSON.parse(ra.toString('utf8'));
     } catch (e) {
+      if (e && e.hanChot) throw e;
       if (e.code !== 'ENOENT' && e.status !== 2) console.error('Kiểm sân khấu Python:', String(e.stderr || e.message).slice(-600));
       if (e && e.status === 2 && e.stdout) { try { return JSON.parse(e.stdout.toString('utf8')); } catch (e2) { return null; } }
     }
@@ -156,12 +214,12 @@ const ctx = {
   // -> lỗi HP_* kèm gợi ý quay lại cho AI sửa ở lượt retry. Không có Python -> null (BP3 vẫn chặn cứng).
   // v97: bộ giải hình không gian (KG_*) chạy thật bằng Python trên máy GitHub (Apps Script thật không có -> chuanbi.py chặn lại)
   kiemKhongGianMay_: (kb) => {
-    for (const py of ['python3', 'python']) {
+    for (const py of DS_PY) {
       try {
-        const ra = execFileSync(py, [path.join(GOC, 'scripts', 'giai_hinh_khong_gian.py'), '-', '--chi-kiem'],
-          {input: JSON.stringify(kb), timeout: 60000, stdio: ['pipe', 'pipe', 'pipe'], env: {...process.env, PYTHONIOENCODING: 'utf-8'}});
+        const ra = chayPython(py, path.join(GOC, 'scripts', 'giai_hinh_khong_gian.py'), ['-', '--chi-kiem'], JSON.stringify(kb), 60000, {PYTHONIOENCODING: 'utf-8'});
         return JSON.parse(ra.toString('utf8'));
       } catch (e) {
+        if (e && e.hanChot) throw e;
         if (e && e.status === 2 && e.stdout) { try { return JSON.parse(e.stdout.toString('utf8')); } catch (e2) { return loiBoGiaiPython('KG_DUNG_LOI', e); } }
         if (e && e.status === 3) return null;
         if (e && e.code !== 'ENOENT') return loiBoGiaiPython('KG_DUNG_LOI', e);
@@ -174,12 +232,12 @@ const ctx = {
   kiemSanKhau2DMay_: kb => kiemSanKhauPython(kb, ['--kiem-2d']),
   // Lớp 3: bộ dựng hình Tầng 2 dự phòng tất định (scripts/du_phong_t2.py, 0 tốn API) -> {ok, tu_sinh, so_lop, manh, tu_cuu_t2: true}
   duPhongT2May_: (kb) => {
-    for (const py of ['python3', 'python']) {
+    for (const py of DS_PY) {
       try {
-        const ra = execFileSync(py, [path.join(GOC, 'scripts', 'du_phong_t2.py'), '-'],
-          {input: JSON.stringify(kb), timeout: 30000, stdio: ['pipe', 'pipe', 'pipe'], env: {...process.env, PYTHONIOENCODING: 'utf-8'}});
+        const ra = chayPython(py, path.join(GOC, 'scripts', 'du_phong_t2.py'), ['-'], JSON.stringify(kb), 30000, {PYTHONIOENCODING: 'utf-8'});
         return JSON.parse(ra.toString('utf8'));
       } catch (e) {
+        if (e && e.hanChot) throw e;
         if (e.code !== 'ENOENT') console.error('Dự phòng Tầng 2 Python:', String(e.stderr || e.message).slice(-400));
       }
     }
@@ -192,24 +250,24 @@ const ctx = {
       de_bai: r && r.de_bai, dap_an: r && r.dap_an, dap_an_hien: r && r.dap_an_hien,
       chi_dao: r && r.chi_dao, cach_1: c1 || null, cach_2: c2 || null,
     };
-    for (const py of ['python3', 'python']) {
+    for (const py of DS_PY) {
       try {
-        const ra = execFileSync(py, [path.join(GOC, 'scripts', 'dao_dien_2b.py'), '-'],
-          {input: JSON.stringify({kb_2a: kb2a, de_info: deInfo}), timeout: 40000, stdio: ['pipe', 'pipe', 'pipe'], env: {...process.env, PYTHONIOENCODING: 'utf-8'}});
+        const ra = chayPython(py, path.join(GOC, 'scripts', 'dao_dien_2b.py'), ['-'], JSON.stringify({kb_2a: kb2a, de_info: deInfo}), 40000, {PYTHONIOENCODING: 'utf-8'});
         return JSON.parse(ra.toString('utf8'));
       } catch (e) {
+        if (e && e.hanChot) throw e;
         if (e.code !== 'ENOENT') console.error('Đạo diễn Pha 2B Python:', String(e.stderr || e.message).slice(-400));
       }
     }
     return null;
   },
   kiemHinhPhangMay_: (kb) => {
-    for (const py of ['python3', 'python']) {
+    for (const py of DS_PY) {
       try {
-        const ra = execFileSync(py, [path.join(GOC, 'scripts', 'giai_hinh_phang.py'), '-', '--chi-kiem'],
-          {input: JSON.stringify(kb), timeout: 60000, stdio: ['pipe', 'pipe', 'pipe']});
+        const ra = chayPython(py, path.join(GOC, 'scripts', 'giai_hinh_phang.py'), ['-', '--chi-kiem'], JSON.stringify(kb), 60000);
         return JSON.parse(ra.toString('utf8'));
       } catch (e) {
+        if (e && e.hanChot) throw e;
         if (e && e.status === 2 && e.stdout) { try { return JSON.parse(e.stdout.toString('utf8')); } catch (e2) { return loiBoGiaiPython('HP_DUNG_LOI', e); } }
         if (e && e.status === 3) return null;
         if (e && e.code !== 'ENOENT') return loiBoGiaiPython('HP_DUNG_LOI', e);
@@ -235,7 +293,7 @@ for (const f of ['BoPhan1.gs', 'PromptKichBan.gs', 'KiemTraHinh.gs', 'NangCao.gs
 if (!GIA_LAP && keys.length) {
   try {
     const ds = JSON.parse(execFileSync(process.execPath, [path.join(__dirname, 'model_gemini.cjs'), '--ds'],
-      {env: {...process.env, GEMINI_KEYS: keys.join(',')}, timeout: 40000, stdio: ['ignore', 'pipe', 'inherit']}).toString() || '[]');
+      {env: {...process.env, GEMINI_KEYS: keys.join(',')}, timeout: HC.timeout(40000, 5000), killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'inherit']}).toString() || '[]');
     if (Array.isArray(ds) && ds.length) { cache.DS_MODEL_SONG = JSON.stringify(ds); console.log('MODEL_SONG: ' + ds.slice(0, 8).join(', ')); }
     else cache.DS_MODEL_SONG_LOI = '1';
   } catch (e) { cache.DS_MODEL_SONG_LOI = '1'; }
@@ -291,14 +349,17 @@ ctx.__tuHoc = {
 };
 
 ctx.__out = out;
+ctx.__hc = HC;
 ctx.__thuMuc = thuMuc;
 ctx.__pre = {series: de.series || null, hook: de.hook || '', goi_y: de.goi_y || '', hoc_edit: de.hoc_edit || '', quy_tac_hoc: de.quy_tac_hoc || '', quy_tac_kd: de.quy_tac_kd || [], phong_cach: de.phong_cach || null, cau_noi: de.cau_noi || []};
 ctx.__anh = process.env.BP1_ANH && fs.existsSync(process.env.BP1_ANH) ? {mime: /\.png$/i.test(process.env.BP1_ANH) ? 'image/png' : 'image/jpeg', data: fs.readFileSync(process.env.BP1_ANH).toString('base64')} : null;
 vm.runInContext(`
-  THOI_GIAN_TOI_DA_MS = 22 * 60 * 1000;      // GitHub: 22 phút cho một đề (Apps Script chỉ 4,6 phút)
+  // v102.8: ngân sách .gs = trần tổng - 60 s (trước đây 22 phút > timeout 20 phút của job -> .gs không bao giờ tự dừng kịp).
+  // Giữ > 600000 để các nhánh "trenGitHub" (THOI_GIAN_TOI_DA_MS > 600000) của .gs không đổi; trần cứng do goiTho / chayPython giữ.
+  THOI_GIAN_TOI_DA_MS = ${Math.max(600001, HC.tongMs - 60000)};
   KIEM_CHUNG_TOI_DA_MS = 60000;
-  _bat_dau_chay_ = Date.now();
-  nhatKy_ = function (muc, nd) { var s = muc + ': ' + String(nd).slice(0, 500); __out.nhat_ky.push([new Date().toISOString(), muc, String(nd).slice(0, 500)]); console.log(s); };
+  _bat_dau_chay_ = ${HC.batDau};
+  nhatKy_ = function (muc, nd) { var s = muc + ': ' + String(nd).slice(0, 500); __out.nhat_ky.push([new Date().toISOString(), muc, String(nd).slice(0, 500)]); __hc.datChang(muc + ': ' + String(nd).slice(0, 120)); console.log(s); };
   guiZalo_ = function (t, muc, khoa) { __out.zalo.push({tat_ca: true, noi_dung: String(t), muc: muc || 'thap', khoa: khoa || ''}); };
   baoZaloDe_ = function (r, t, muc) { __out.zalo.push({id: r.id, noi_dung: String(t), muc: muc || 'thap'}); };
   xacDinhSeries_ = function () { return __pre.series; };
@@ -330,9 +391,15 @@ console.log(`Bắt đầu Bộ phận 1 [${viec.toUpperCase()}]: ${out.id} (tr�
 const cot = (k) => sh.data[1][COT.indexOf(k)];
 if (/^DANG_/.test(String(cot('ghi_chu')))) { sh.data[1][COT.indexOf('so_lan_loi')] = 0; sh.data[1][COT.indexOf('ghi_chu')] = ''; }
 let lan = 0, luot = 0;
+// v102.8: trần số lượt làm tiếp trong MỘT job (kich_ban mặc định 2 lượt x TRAN_SUA_BP2=1 -> tối đa 2 vòng sửa HH/TT/VD);
+// trước đây 4 lượt, mỗi lượt đặt lại `bat` -> vòng tự sửa Hình học có thể kéo quá 20 phút. Lượt mới chỉ bắt đầu khi còn >= BP2_UOC_LUOT_GIAY.
+const TRAN_LUOT = Math.max(1, Number(process.env.BP2_TRAN_LUOT) || (viec === 'kich_ban' ? 2 : 4));
+const UOC_LUOT_MS = Math.max(30, Number(process.env.BP2_UOC_LUOT_GIAY) || 180) * 1000;
 for (;;) {
   try {
     const bat = Date.now();
+    HC.datChang(`lượt ${luot + 1}/${TRAN_LUOT} [${viec}]`);
+    console.log(`CHANG: bắt đầu lượt ${luot + 1}/${TRAN_LUOT} [${viec}] | còn ${(HC.conLai() / 1000).toFixed(0)}s trước trần tổng`);
     const ttTruoc = trangThai();
     if (viec === 'giai') {
       if (trangThai() === 'MOI') ctx.xuLyGiai_(sh, bc, bat, false);
@@ -346,11 +413,14 @@ for (;;) {
     const chuaXongViec = (viec === 'giai' && trangThai() === 'MOI') ||
       (viec === 'kich_ban' && trangThai() === 'DA_GIAI') ||
       (viec !== 'giai' && viec !== 'kich_ban' && (trangThai() === 'MOI' || trangThai() === 'DA_GIAI'));
-    const conLam = chuaXongViec && gc && luot < 3;
-    if (conLam) {
+    const conLam = chuaXongViec && gc && luot + 1 < TRAN_LUOT;
+    console.log(`CHANG: xong lượt ${luot + 1} sau ${((Date.now() - bat) / 1000).toFixed(1)}s -> ${trangThai()}${gc ? ' (' + gc.slice(0, 100) + ')' : ''}`);
+    if (conLam && !HC.du(UOC_LUOT_MS)) {
+      console.log(`Chưa xong [${viec}] nhưng chỉ còn ${(HC.conLai() / 1000).toFixed(0)}s < ${UOC_LUOT_MS / 1000}s cho một lượt -> dừng, giữ bản nháp cho lần giao sau`);
+    } else if (conLam) {
       luot++;
-      console.log(`Chưa xong [${viec}] (${trangThai()}: ${gc.slice(0, 120)}) -> làm tiếp ngay, lượt ${luot + 1}`);
-      if (ttTruoc === trangThai() && !/^Đang sửa kịch bản/.test(gc)) ngu(4000);
+      console.log(`Chưa xong [${viec}] (${trangThai()}: ${gc.slice(0, 120)}) -> làm tiếp ngay, lượt ${luot + 1}/${TRAN_LUOT}`);
+      if (ttTruoc === trangThai() && !/^Đang sửa kịch bản/.test(gc)) ngu(HC.cho(4000));
       continue;
     }
     out.ok = true;
@@ -358,7 +428,9 @@ for (;;) {
     break;
   } catch (e) {
     const m = String(e && e.message);
-    if (m === 'QUA_TAI' && viec !== 'kich_ban' && lan < 3) { lan++; console.log('Gemini quá tải, chờ ' + 25 * lan + ' giây rồi thử lại'); ngu(25000 * lan); continue; }
+    // v102.8: chờ quá tải tối đa 20 s/lượt (trước 25-75 s) và chỉ khi còn đủ thời gian cho một lượt
+    const choQT = HC.cho(10000 * (lan + 1));
+    if (m === 'QUA_TAI' && viec !== 'kich_ban' && lan < 3 && !HC.daHet && choQT > 0 && HC.du(UOC_LUOT_MS)) { lan++; console.log('Gemini quá tải, chờ ' + (choQT / 1000).toFixed(0) + ' giây rồi thử lại'); ngu(choQT); continue; }
     out.loi = m;
     out.viec = viec;
     console.log('LỖI: ' + m + '\n' + String(e && e.stack || '').slice(0, 800));
@@ -383,9 +455,30 @@ try {   // v99.2b: trả danh sách chặn 403 (gộp tệp goi_gemini.js + prop
   out.model_chan = Object.fromEntries(Object.entries({...gs, ...docChanTep()}).filter(([, h]) => Number(h) > bay));
 } catch (e) { /* bỏ */ }
 out.bao_cao = bc;
+// v102.8: dừng ở trần thời gian tổng (cứng: goiTho/chayPython, hoặc mềm: ngân sách .gs ném HET_GIO) -> KHÔNG bàn giao kịch bản
+// có thể bị cắt ngang kiểm duyệt: trả bản nháp + giữ trạng thái đầu vào (Apps Script nhận 'HET_GIO' như "chờ lần chạy sau").
+const hetTran = HC.daHet || out.loi === 'HET_GIO';
+if (hetTran) {
+  if (!HC.daHet) HC.danhDauHet('ngân sách thời gian của mã .gs (THOI_GIAN_TOI_DA_MS) đã cạn');
+  const kbXong = tep[tenKb];
+  out.ok = false;
+  out.loi = 'HET_GIO';
+  if (kbXong) { out.nhap = out.nhap || kbXong; out.kich_ban = null; }
+  delete out.hang.trang_thai;
+  delete out.hang.file_kich_ban;
+  const iLoi = COT.indexOf('so_lan_loi');
+  if (iLoi >= 0) out.hang.so_lan_loi = truoc[iLoi] === '' ? 0 : truoc[iLoi];   // hết giờ không phải lỗi của đề
+  out.hang.ghi_chu = `Chờ lần chạy sau (hết trần ${Math.round(HC.tongMs / 60000)} phút ở: ${HC.chang.slice(0, 90)})`;
+  out.han_chot = {chang: HC.chang, model: HC.model, ma_loi: HC.maLoi, ly_do: HC.lyDoHet,
+    da_chay_giay: Math.round(HC.daChay() / 1000), tran_giay: Math.round(HC.tongMs / 1000)};
+}
 try { out.het_ngay = (fs.existsSync(TEP_HET_NGAY) ? fs.readFileSync(TEP_HET_NGAY, 'utf8') : '').split('\n').filter(Boolean).map((x) => { const i = x.indexOf('|'); return x.slice(0, i) + '|' + maKeyBp1(x.slice(i + 1)); }); } catch (e) { /* bỏ */ }
 fs.writeFileSync(RA, JSON.stringify(out));
-console.log(`Xong: ${out.id} -> ${out.hang.trang_thai || trangThai()} | ${JSON.stringify(bc)} | ${out.loi || 'không lỗi'}`);
+console.log(`Xong: ${out.id} -> ${out.hang.trang_thai || trangThai()} | ${JSON.stringify(bc)} | ${out.loi || 'không lỗi'} | tổng ${(HC.daChay() / 1000).toFixed(1)}s`);
+if (hetTran) {
+  console.error(`⛔ DỪNG CHỦ ĐỘNG Ở TRẦN THỜI GIAN TỔNG (${Math.round(HC.tongMs / 1000)}s): ${HC.lyDoHet} | ${HC.moTa()}`);
+  process.exitCode = 3;   // != 0 để workflow đánh dấu thất bại; bước "Gửi kết quả" (always) vẫn báo về Apps Script
+}
 
 /* ---------------- chạy thử (BP1_GIA_LAP=1) ---------------- */
 function giaLapGemini(body) {

@@ -165,11 +165,12 @@ def _danh_van(m):
 SO_DON_VI = {"không": 0, "zero": 0, "một": 1, "mốt": 1, "hai": 2, "ba": 3, "bốn": 4, "tư": 4, "năm": 5, "lăm": 5,
              "sáu": 6, "bảy": 7, "tám": 8, "chín": 9}
 TU_SO = set(SO_DON_VI) | {"mười", "mươi", "trăm", "linh", "lẻ", "nghìn", "ngàn"}
-DON_VI_HIEN = [("xăng ti mét vuông", "cm²"), ("xăng-ti-mét vuông", "cm²"), ("xăng ti mét khối", "cm³"), ("xăng-ti-mét khối", "cm³"),
+DON_VI_HIEN = [("đề-xi-mét vuông", "dm²"), ("đề xi mét vuông", "dm²"), ("đề-xi-mét khối", "dm³"), ("đề xi mét khối", "dm³"),
+               ("đề-xi-mét", "dm"), ("đề xi mét", "dm"), ("xăng ti mét vuông", "cm²"), ("xăng-ti-mét vuông", "cm²"), ("xăng ti mét khối", "cm³"), ("xăng-ti-mét khối", "cm³"),
                ("xăng-ti-mét", "cm"), ("xăng ti mét", "cm"), ("xen-ti-mét", "cm"), ("xen ti mét", "cm"), ("centimet", "cm"), ("xentimét", "cm"),
                ("mét vuông", "m²"), ("mét khối", "m³"), ("ki-lô-mét", "km"), ("ki lô mét", "km"), ("mi-li-mét", "mm"), ("ki-lô-gam", "kg"),
                ("m lập phương", "m³"), ("m bình phương", "m²"), ("mét", "m")]
-DON_VI_SAU_SO = re.compile(r"^(cm|mm|m|km|kg|g|m²|m³|cm²|cm³|mét|độ|phần|lít|giờ|phút|giây|đồng|nghìn|triệu|thẻ|số|pi|lần|người|bạn|viên|quả|cái|%|nhỏ|lớn|bằng|cộng|trừ|nhân|chia|<|>|=)$|^(xăng|xen|ki-lô|mi-li)", re.I)
+DON_VI_SAU_SO = re.compile(r"^(cm|mm|m|km|kg|g|m²|m³|cm²|cm³|mét|độ|phần|lít|giờ|phút|giây|đồng|nghìn|triệu|thẻ|số|pi|lần|người|bạn|viên|quả|cái|%|nhỏ|lớn|bằng|cộng|trừ|nhân|chia|<|>|=)$|^(xăng|xen|ki-lô|mi-li|đề-xi)", re.I)
 NOI_CUM_SO = {"phần", "phẩy", "pi", "mét", "xăng-ti-mét", "bằng", "nhỏ", "lớn", "hơn", "trừ", "cộng", "nhân", "chia", "bình", "lập", "phương"}
 KHONG_LA_SO = re.compile(r"^(bằng|=|trừ|cộng|nhân|chia|<|>|≤|≥|hơn|phẩy)$", re.I)
 TU_TOAN_TRUOC = re.compile(r"^(bằng|=|là|phẩy|phần|chia|nhân|cộng|trừ|<|>|hơn|được|còn|tổng|tích|x|r|h|y|n|k)$", re.I)
@@ -254,6 +255,8 @@ def so_chu_sang_so(text):
 
 
 def hien_phu_de(text):
+    # v103: phụ đề giữ chuẩn toán ("S không" -> "S₀", "100 đề-xi-mét vuông" -> "100 dm²") — tách hẳn khỏi lời đọc TTS (chuan_hoa_doc)
+    text = __import__("khung4tang.toan_hien_thi", fromlist=["x"]).phu_de_ky_hieu(str(text))
     text = re.sub(r"\b(?:trừ|âm)\s+(?:b|bê)\s+(?:trên|chia(?: cho)?)\s+(?:hai|2)\s*a\b", "-b/2a", str(text), flags=re.I)
     s = so_chu_sang_so(re.sub(r"\s+", " ", str(text)).strip())
     s = re.sub(r"(\d)\s+pi\b", r"\1π", s, flags=re.I)
@@ -392,6 +395,8 @@ def chi_so_buoc_dap_an(ds_buoc):
 
 
 def chuan_hoa_doc(text):
+    # v103: biến có chỉ số đọc liền chữ ("S_0", "S₂" -> "S không", "S hai") — CHỈ trong lời đọc TTS, phụ đề giữ S₀ / S₂
+    text = __import__("khung4tang.toan_hien_thi", fromlist=["x"]).doc_chi_so_tts(str(text or ""))
     # v102: số thập phân có số 0 sau dấu phẩy (0,0095) đọc hoàn toàn tiếng Việt; \cap giữ thành "giao" (không thành "n")
     text = re.sub(r"(?<!\w)[−-]b\s*/\s*2a\b", "trừ b trên hai a", str(text or ""), flags=re.I)
     # v102.6: đơn vị dính sau số ("100m" -> "100 mét", không còn "một trăm mờ") + số làm tròn 2 chữ số giống màn hình
@@ -1982,11 +1987,12 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
     # nội suy chia đều thời gian (nguồn lỗi hình chạy trước giọng ~15 s)
     so_theo_vt = [int(c["so"]) for c in canh_props]
     canh_suy = v99_k4.suy_canh_buoc(ds_buoc, [c for c in (kb.get("canh") or []) if isinstance(c, dict)][:len(canh_props)] or [{}])
-    t_buoc, con_tro, khop_buoc = [], 0, []
+    t_buoc, con_tro, khop_buoc, canh_buoc = [], 0, [], []
     for j, b in enumerate(ds_buoc):
         if j == 0:
             t_buoc.append(0.0)
             khop_buoc.append(True)
+            canh_buoc.append(None)
             continue
         try:
             so_c = int(b.get("canh")) if b.get("canh") is not None else None
@@ -2002,6 +2008,7 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
         if kq is None and so_c in pham_vi and b.get("khi_noi"):
             kq = tim(str(b.get("khi_noi")), con_tro)   # khi_noi lệch cảnh: vẫn chỉ tìm TIẾN
         khop_buoc.append(bool(kq))
+        canh_buoc.append(so_c if so_c in dau_canh else None)
         if kq:
             con_tro = kq[1]
             thong_ke["khop"] += 1
@@ -2017,6 +2024,7 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
         t_buoc.append(t)
     du_tru = min(6.0, max(2.0, tong * 0.08))
     t_buoc = _trai_deu(t_buoc, t_het_de, max(t_het_de + 1, tong - du_tru))
+    t_goc_buoc = list(t_buoc)
     gian = 2.5 if tong > nb * 4 else max(0.8, tong / max(1, nb) * 0.5)
     for j in range(1, nb):
         t_buoc[j] = max(t_buoc[j], t_buoc[j - 1] + gian)
@@ -2026,6 +2034,13 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
         for j in range(nb - 2, 0, -1):
             t_buoc[j] = min(t_buoc[j], t_buoc[j + 1] - min(gian, (t_buoc[j + 1] - t_buoc[0]) / (j + 1)))
     t_buoc = [round(max(0.0, x), 3) for x in t_buoc]
+    # v103: chốt mốc bước theo âm thanh TTS THẬT của cảnh gắn bước + tăng nghiêm ngặt (mỗi bước >= 1,2 s) -> số "BƯỚC n"
+    # trên T1 luôn liên tục 1..N (không còn bước bị kéo ngược trước bước trước / lóe 0 s gây nhảy cóc 1 -> 3 -> 4 -> 6)
+    _thh = __import__("khung4tang.toan_hien_thi", fromlist=["x"])
+    t_buoc = _thh.chot_moc_buoc(t_buoc, tong, t_het_de, canh_buoc, dau_canh, het_canh, khop_buoc, toi_thieu=1.2, t_goc=t_goc_buoc)
+    _lech = [x for x in _thh.lech_tieng_hinh(t_buoc, canh_buoc, dau_canh) if abs(x) > 3.0]
+    if _lech:
+        print("ℹ v103 mốc bước lệch giọng đọc cảnh > 3 s ở %d bước (max %.1f s)" % (len(_lech), max(_lech, key=abs)))
 
     dap_an = str(kb.get("dap_an_cuoi") or kb.get("dap_an") or "")
     so_dap = re.findall(r"\d+(?:[.,]\d+)?", dap_an)
@@ -2200,6 +2215,10 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
                      "du_kien": [str(x) for x in b.get("du_kien") or []], "the": the})
     if not buoc:
         return None
+    # v103: khóa toán hiển thị T3 — chuẩn ký hiệu xác suất + cấm chuỗi đẳng thức hai vế lệch (100 = 500/9 - 2000/81)
+    _sua_t3 = _thh.sua_the_t3(buoc, dap_an)
+    if _sua_t3:
+        print("v103 khóa đẳng thức / ký hiệu xác suất T3: " + "; ".join(_sua_t3[:4]))
     de_ghim = [{"id": str(d.get("id") or "d%d" % i), "nhan": cat_nhan(str(d.get("nhan") or ""), 28), **({"mau": mau(d["mau"])} if d.get("mau") else {})}
                for i, d in enumerate(k4.get("de_ghim") or []) if isinstance(d, dict) and str(d.get("nhan") or "").strip()][:5]
 
@@ -2408,7 +2427,18 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
     # ---- v99.1: sân khấu tự sinh 2.5D (mã Python của BP2 chạy trong hộp cát), khóa mốc đáp án, nhịp chống đứng hình, theme ----
     if not khong_gian:
         import tu_sinh_svg
-        ts, ghi_ts = (None, "") if dong or (san_khau or {}).get("moc_buoc") else tu_sinh_svg.gan_tu_sinh(kb, k4, buoc, tim_moc, t_het_de, tong)
+        # v103: sanKhauDong (đặc tả minh họa khớp đề, đã qua cổng kiểm định) ƯU TIÊN trên mọi hình mẫu cứng / sân khấu chung
+        ts, ghi_ts = None, ""
+        if v96_k4.thuc_te_ngan(kb) or str(kb.get("mon") or "").upper() in ("THUC_TE", "XAC_SUAT"):
+            import san_khau_dong
+            ts, ghi_skd = san_khau_dong.gan_san_khau_dong(kb, buoc, t_het_de, tong)
+            if ts:
+                dong = None
+                print("v103 sanKhauDong: %d ảnh SVG theo bước (mốc %s s)" % (len(ts["lop"]), ", ".join("%.1f" % l["t"] for l in ts["lop"])))
+            elif ghi_skd:
+                print("v103 " + ghi_skd + " -> dùng sân khấu cũ")
+        if not ts:
+            ts, ghi_ts = (None, "") if dong or (san_khau or {}).get("moc_buoc") else tu_sinh_svg.gan_tu_sinh(kb, k4, buoc, tim_moc, t_het_de, tong)
         if ts:
             out["tuSinh"] = ts
             out.pop("sanKhau", None)
@@ -2504,6 +2534,12 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
     da_sua = v96_k4.sua_ma_tho_props(out)
     if da_sua:
         print("v96 quét mã thô: sửa %d chỗ (%s)" % (len(da_sua), ", ".join(sorted(set(da_sua)))))
+    # v103: không bước nào có T3 rỗng; bước "Thử lại / Liệt kê" luôn hiện phép thử số thật (kb.thu_lai.phep_thu)
+    _ghi_the = _thh.bao_dam_the_buoc(out["buoc"], kb, j_dap if j_dap is not None else len(out["buoc"]) - 1,
+                                     __import__("khung4tang.kiem_tra", fromlist=["x"]).dap_an_hien_xap_xi(v99_k4.chon_dap_an_hien(kb)) if dap_an else "",
+                                     t_cb, tong)
+    if _ghi_the:
+        print("v103 thẻ T3: " + "; ".join(_ghi_the[:4]))
     # v99.2: nhãn phụ bước KHÔNG lặp "BƯỚC n" (T1 đã có viên thuốc "BƯỚC n") - chạy CUỐI (LA_KET_LUAN / khoa_dap_an đã dùng nhan xong)
     n_nhan = v99_k4.chuan_nhan_buoc(out)
     if n_nhan:
@@ -3752,6 +3788,7 @@ def main():
         if isinstance(c, dict) and isinstance(c.get("loi_thoai"), str):
             c["loi_thoai"] = tu_dien_doc_toan.rut_gon_so_khong_lo(tu_dien_doc_toan.thong_nhat_thuat_ngu(c["loi_thoai"]))
     import khung4tang_v96 as router
+    __import__("khung4tang.toan_hien_thi", fromlist=["x"]).dat_bien_chi_so(kb)   # v103: biến có chỉ số cho phụ đề (S₀, S₂...)
     # Tự vá lỗi cú pháp TeX cắt cụt & đồng bộ đáp số cho cảnh dap_an bằng code thuần trước Cổng lọc sớm
     if not kb.get("hinh_phang_chuan"):
         router.va_cu_phap_tex_kb(kb)

@@ -5,7 +5,16 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cauHinh = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const {model, bodies, batDauKey = 0, gioiHanGiay = 300} = cauHinh;
+const HAN = require('./han_chot.cjs');
+// v102.8: trần MỘT lời gọi HTTP (mặc định 150 s, trước 300 s) + mốc dừng tuyệt đối hanChotMs (do chay_bp1.js truyền)
+const {model, bodies, batDauKey = 0} = cauHinh;
+const gioiHanGiay = Number(cauHinh.gioiHanGiay) > 0 ? Math.min(300, Number(cauHinh.gioiHanGiay)) : HAN.docGiayGoi();
+const hanChotMs = Number(cauHinh.hanChotMs) || 0;
+const conLaiMs = () => (hanChotMs ? hanChotMs - Date.now() : Infinity);
+const T0 = Date.now();
+const nhat = (s) => process.stderr.write(`${HAN.dongHo(T0)} ${s}
+`);
+const KQ_HET_GIO = {ok: false, code: 0, raw: 'HET_GIO_TONG', het: false};
 // GỌI DỰ PHÒNG SONG SONG & TỰ ĐỘNG ĐỔI MODEL:
 //  - Danh sách model linh hoạt (models): khi một model lỗi (404 không tồn tại, 400 không hỗ trợ, 429 hết hạn mức, 500/503 quá tải),
 //    hệ thống tự động chuyển ngay sang model tiếp theo trong chuỗi mà không cố định 1 model.
@@ -169,9 +178,12 @@ async function motModel(model, body, i, huy, soVong = 2) {
         continue;
       }
       let hen = null;
+      const conMs = conLaiMs();
+      if (conMs < 3000) return {...KQ_HET_GIO, model};
+      const tGoi = Date.now();
       try {
         const ac = new AbortController();
-        hen = setTimeout(() => ac.abort(), gioiHanGiay * 1000);
+        hen = setTimeout(() => ac.abort(), Math.max(1000, Math.min(gioiHanGiay * 1000, conMs - 1000)));
         if (huy) huy.ds.push(ac);
         const gui = data => fetch(url(k, model), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data), signal: ac.signal});
         let res = await gui(bodyGui);
@@ -185,6 +197,7 @@ async function motModel(model, body, i, huy, soVong = 2) {
           res = await gui(bodyGui);
           raw = await res.text();
         }
+        nhat(`GEMINI ${model} key#${tatCa.indexOf(k) + 1} -> HTTP ${res.status} sau ${((Date.now() - tGoi) / 1000).toFixed(1)}s`);
         if (res.ok) { ghiModelTot(model); return {ok: true, code: res.status, raw, model}; }
         cuoi = {ok: false, code: res.status, raw, het: false, model, schemaDaThuLai};
         const loai = phanLoai(res.status, raw);
@@ -214,14 +227,19 @@ async function motModel(model, body, i, huy, soVong = 2) {
         return cuoi;   // 400/5xx không phải lỗi key: chuyển sang model tiếp theo
       } catch (e) {
         if (huy && huy.xong) return {ok: false, code: 0, raw: 'DA_CO_KET_QUA', het: false};
+        nhat(`GEMINI ${model} key#${tatCa.indexOf(k) + 1} -> ${e && e.name === 'AbortError' ? 'HẾT GIỜ (timeout)' : 'lỗi mạng'} sau ${((Date.now() - tGoi) / 1000).toFixed(1)}s`);
+        if (conLaiMs() < 3000) return {...KQ_HET_GIO, model};
         cuoi = {ok: false, code: 0, raw: String((e && e.message) || e), het: false, model};
       } finally {
         if (hen) clearTimeout(hen);
       }
     }
     if (!choMs || vong + 1 >= soVong || choMs > 45000) break;
-    process.stderr.write(`Gemini (${model}): mọi key đang bị giới hạn theo phút, chờ ${Math.round(choMs / 1000)} giây rồi thử lại\n`);
-    await ngu(choMs);
+    // v102.8: mỗi lượt chờ <= 20 s và không vượt mốc dừng tổng
+    const cho = HAN.choAnToan(choMs, conLaiMs());
+    if (cho <= 0) break;
+    nhat(`Gemini (${model}): mọi key đang bị giới hạn theo phút, chờ ${Math.round(cho / 1000)} giây rồi thử lại`);
+    await ngu(cho);
   }
   const conKey = tatCa.filter((k) => !hong.has(k) && !tuChoi.has(model + '|' + k));
   if (conKey.length && conKey.every((k) => hetNgay.has(model + '|' + k))) return {ok: false, code: 429, raw: 'HET_HAN_MUC_NGAY', het: true, model};
@@ -247,6 +265,7 @@ async function motChuoiModel(dsModel, body, i, huy) {
   let canDoModel = false;
   for (let mIdx = 0; mIdx < ds.length; mIdx++) {
     if (huy && huy.xong) return {ok: false, code: 0, raw: 'DA_CO_KET_QUA', het: false};
+    if (conLaiMs() < 3000) return KQ_HET_GIO;
     const md = ds[mIdx];
     if (chet(md)) continue;
     const kq = await motModel(md, body, i + mIdx * 2, huy, mIdx === 0 ? 2 : 1);
@@ -271,6 +290,7 @@ async function motChuoiModel(dsModel, body, i, huy) {
   if (canDoModel && !cauHinh.tungModel) {
     const dsMoi = await tuTimModelTrenApi();
     for (const md of dsMoi.filter((m) => !ds.includes(m) && !chet(m)).slice(0, 6)) {
+      if (conLaiMs() < 3000) return KQ_HET_GIO;
       process.stderr.write(`TU_DO_MODEL: thử model tự phát hiện từ API: ${md}\n`);
       const kq = await motModel(md, body, i + 3, huy, 2);
       if (kq && kq.ok) return kq;
@@ -311,14 +331,21 @@ function mot(body, i) {
     }, (e) => { chinhXong = true; kqChinh = {ok: false, code: 0, raw: String((e && e.message) || e), het: false}; if (!phuChay || phuXong) ket(kqChinh); });
   });
 }
+const kq = new Array(bodies.length);
 async function chayLo() {
   if (!cauHinh.tungModel) {
     const song = await tuTimModelTrenApi().catch(() => []);
     chuoiModel = catalog.hopNhat({song, chiDinh: model, cauHinh: [...(cauHinh.models || []), ...duPhong], cheDo});
     if (!song.length) process.stderr.write(`MODEL_DU_PHONG: không lấy được ListModels -> dùng danh sách dự phòng ${chuoiModel.slice(0, 5).join(', ')}\n`);
   }
-  const kq = new Array(bodies.length);
   let tiep = 0;
+  // Lưới an toàn: tới mốc dừng tổng mà còn yêu cầu dở -> in kết quả HET_GIO_TONG cho yêu cầu chưa xong rồi thoát (không treo socket)
+  if (hanChotMs) {
+    setTimeout(() => {
+      nhat('HET_GIO_TONG: tới mốc dừng tổng, trả kết quả dở và thoát');
+      process.stdout.write(JSON.stringify(Array.from({length: bodies.length}, (_, i) => kq[i] || KQ_HET_GIO)), () => process.exit(0));
+    }, Math.max(0, conLaiMs() + 1500)).unref();
+  }
   async function xuLy() {
     while (tiep < bodies.length) {
       const i = tiep++;

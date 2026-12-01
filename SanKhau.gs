@@ -804,3 +804,362 @@ function yeuCauDaDangSinhDe_(lop, mon) {
   }
   return null;
 }
+
+/* ===================== v103 SÂN KHẤU ĐỘNG `sanKhauDong` (TT / VD) =====================
+ * Bản đôi của scripts/san_khau_dong.py (cổng kiểm định) + scripts/khung4tang/toan_hien_thi.py (đẳng thức T3, ký hiệu xác suất).
+ * Test so khớp JS <-> Python: scripts/test_san_khau_dong_gs.cjs. Tắt: CAU_HINH SAN_KHAU_DONG = TAT.
+ * Gemini mô tả TRỰC TIẾP đối tượng thật của đề trên viewBox 0 0 920 500 (khai báo, không mã): rect | circle | polygon | line |
+ * path | arrow | grid | box_item | tree_node | label; trạng thái theo bước hienTuBuoc / nhanManhOBuoc / gachBoOBuoc /
+ * doiTrangThai / hieuUngVao. Không đạt cổng -> gọi Gemini sửa đúng phần sanKhauDong tối đa 2 lần kèm lý do cụ thể.
+ */
+var SKD_ = {W: 920, H: 500, LOAI: ['rect', 'circle', 'polygon', 'line', 'path', 'arrow', 'grid', 'box_item', 'tree_node', 'label'],
+  TRANG_THAI: ['dong', 'mo', 'bi_loai', 'chon'], HIEU_UNG: ['fade', 'pop', 'slide_out', 'draw'], TOI_DA_NHAN: 24, TOI_DA_PHAN_TU: 40,
+  TOI_THIEU_TRUC_QUAN: 4, TOI_THIEU_BUOC_DOI: 3, CO_CHU: 26, NUT_CAY_R: 22, HOP_CHU: 10, TRAN_VA: 2};
+var RE_SKD_CAM_ = /<|script|foreignobject|blur|javascript:|filter\s*[:=(]|url\(/i;
+var RE_SKD_SO_DO_CHU_ = /mục\s*tiêu|yêu\s*cầu|tóm\s*tắt|cần\s*tìm|giả\s*thiết|dữ\s*kiện|đề\s*bài/i;
+var RE_SKD_SO_ = /-?\d*\.?\d+(?:e-?\d+)?/g;
+
+function skdNfc_(v) { var s = v ? String(v) : ''; return s.normalize ? s.normalize('NFC') : s; }
+function skdSo_(v) {
+  if (typeof v === 'boolean' || v === null || v === undefined) return null;
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  if (typeof v === 'string' && /^\s*-?\d+(?:\.\d+)?\s*$/.test(v)) return Number(v);
+  return null;
+}
+function skdDsBuoc_(v) {
+  if (v === null || v === undefined || v === '') return [];
+  var vs = Array.isArray(v) ? v : [v], ra = [];
+  vs.forEach(function (x) { var n = skdSo_(x); if (n !== null && n >= 0 && ra.indexOf(Math.floor(n)) < 0) ra.push(Math.floor(n)); });
+  return ra.sort(function (a, b) { return a - b; });
+}
+function skdHienTu_(p) { var n = skdSo_(p.hienTuBuoc); return n !== null ? Math.max(1, Math.floor(n)) : 1; }
+function skdDiem_(p) {
+  var d = p.diem, ra = [];
+  if (!Array.isArray(d)) return [];
+  if (d.length && d.every(function (q) { return Array.isArray(q); })) {
+    d.forEach(function (q) { if (q.length >= 2) ra.push([skdSo_(q[0]), skdSo_(q[1])]); });
+  } else {
+    var so = d.map(skdSo_);
+    for (var i = 0; i + 1 < so.length; i += 2) ra.push([so[i], so[i + 1]]);
+  }
+  return ra.filter(function (q) { return q[0] !== null && q[1] !== null; });
+}
+function skdPathDiem_(d) {
+  var lenh = String(d).match(/[A-Za-z]/g) || [];
+  if (lenh.some(function (c) { return 'MLHVCSQTAZ'.indexOf(c) < 0; })) return {pts: [], loi: 'SKD_PATH: path chỉ dùng lệnh tuyệt đối M L H V C S Q T A Z'};
+  var pts = [], x0 = 0, y0 = 0, re = /([MLHVCSQTAZ])([^MLHVCSQTAZ]*)/g, m;
+  while ((m = re.exec(String(d)))) {
+    var c = m[1], so = (m[2].match(RE_SKD_SO_) || []).map(Number), k;
+    if (c === 'Z') continue;
+    if (c === 'H') so.forEach(function (x) { pts.push([x, y0]); });
+    else if (c === 'V') so.forEach(function (y) { pts.push([x0, y]); });
+    else if (c === 'A') { for (k = 0; k < so.length - 6; k += 7) pts.push([so[k + 5], so[k + 6]]); }
+    else { for (k = 0; k + 1 < so.length; k += 2) pts.push([so[k], so[k + 1]]); }
+    if (pts.length) { x0 = pts[pts.length - 1][0]; y0 = pts[pts.length - 1][1]; }
+  }
+  return {pts: pts, loi: ''};
+}
+function skdRongChu_(s) { return skdNfc_(s).length * SKD_.CO_CHU * 0.56; }
+function skdHop_(p) {
+  var loai = p.loai, x = skdSo_(p.x), y = skdSo_(p.y), w = skdSo_(p.w), h = skdSo_(p.h), r = skdSo_(p.r), nhan = skdNfc_(p.nhan);
+  var thieu = function (ds) { return ds.some(function (v) { return v === null; }); };
+  var bao = function (pts) {
+    var xs = pts.map(function (q) { return q[0]; }), ys = pts.map(function (q) { return q[1]; });
+    return [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
+  };
+  if (loai === 'rect' || loai === 'grid' || loai === 'box_item') return thieu([x, y, w, h]) || w <= 0 || h <= 0 ? null : [x, y, x + w, y + h];
+  if (loai === 'circle') return thieu([x, y, r]) || r <= 0 ? null : [x - r, y - r, x + r, y + r];
+  if (loai === 'tree_node') {
+    if (thieu([x, y])) return null;
+    var rr = SKD_.NUT_CAY_R;
+    return [x - rr, y - rr, x + rr + (nhan.length > 3 ? 8 + skdRongChu_(nhan) : 0), y + rr];
+  }
+  if (loai === 'line' || loai === 'arrow') {
+    var x2 = skdSo_(p.x2), y2 = skdSo_(p.y2);
+    return thieu([x, y, x2, y2]) ? null : [Math.min(x, x2), Math.min(y, y2), Math.max(x, x2), Math.max(y, y2)];
+  }
+  if (loai === 'polygon') { var pd = skdDiem_(p); return pd.length < 3 ? null : bao(pd); }
+  if (loai === 'path') { var pp = skdPathDiem_(String(p.d || '')); return pp.loi || pp.pts.length < 2 ? null : bao(pp.pts); }
+  if (loai === 'label') {
+    if (thieu([x, y]) || !nhan.trim()) return null;
+    var rw = skdRongChu_(nhan);
+    return [x - rw / 2, y - SKD_.CO_CHU, x + rw / 2, y + 6];
+  }
+  return null;
+}
+function skdLaHopChu_(p) { return p.loai === 'rect' && skdNfc_(p.nhan).trim().length >= SKD_.HOP_CHU; }
+function skdTrongSo_(p) {
+  if (p.loai === 'label' || skdLaHopChu_(p)) return 0;
+  if (p.loai === 'grid') return Math.floor(Math.min(4, Math.max(0, skdSo_(p.hang) || 0) * Math.max(0, skdSo_(p.cot) || 0)));
+  if (p.loai === 'box_item' && Array.isArray(p.bi) && p.bi.some(function (b) { return String(b).trim(); })) return 2;   // hộp + bi bên trong
+  return 1;
+}
+function skdChuoi_(v, ra) {
+  ra = ra || [];
+  if (typeof v === 'string') ra.push(v);
+  else if (Array.isArray(v)) v.forEach(function (x) { skdChuoi_(x, ra); });
+  else if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { ra.push(k); skdChuoi_(v[k], ra); });
+  return ra;
+}
+function docSanKhauDong_(kb) {
+  if (!kb || typeof kb !== 'object') return null;
+  var k4 = kb.khung4tang && typeof kb.khung4tang === 'object' ? kb.khung4tang : {};
+  var ds = [kb.sanKhauDong, kb.san_khau_dong, k4.sanKhauDong, k4.san_khau_dong];
+  for (var i = 0; i < ds.length; i++) if (ds[i] && typeof ds[i] === 'object' && Array.isArray(ds[i].phan_tu)) return ds[i];
+  return null;
+}
+function soBuocKb_(kb) {
+  var k4 = kb && kb.khung4tang && typeof kb.khung4tang === 'object' ? kb.khung4tang : {};
+  return (Array.isArray(k4.buoc) ? k4.buoc : []).filter(function (b) { return b && typeof b === 'object' && !Array.isArray(b); }).length;
+}
+
+// Cổng kiểm định: danh sách lỗi "MÃ: chi tiết" (rỗng = đạt). CÙNG LUẬT với san_khau_dong.kiem_san_khau_dong.
+function kiemSanKhauDong_(sk, soBuoc) {
+  if (!sk || typeof sk !== 'object' || !Array.isArray(sk.phan_tu) || !sk.phan_tu.length) return ['SKD_RONG: thiếu sanKhauDong.phan_tu'];
+  var ds = sk.phan_tu.filter(function (p) { return p && typeof p === 'object' && !Array.isArray(p); });
+  var loi = [], trongSo = 0, hopChu = 0, buocDoi = {};
+  if (ds.length > SKD_.TOI_DA_PHAN_TU) loi.push('SKD_RONG: quá ' + SKD_.TOI_DA_PHAN_TU + ' phần tử');
+  var them = function (arr) { arr.forEach(function (b) { buocDoi[b] = 1; }); };
+  ds.forEach(function (p, i) {
+    var ten = String(p.id || ('#' + (i + 1))), loai = p.loai;
+    if (SKD_.LOAI.indexOf(loai) < 0) { loi.push('SKD_LOAI_LA: ' + ten + " loại '" + loai + "' không hỗ trợ"); return; }
+    if (skdChuoi_(p).some(function (s) { return RE_SKD_CAM_.test(s); })) { loi.push('SKD_CAM: ' + ten + ' chứa nội dung cấm (<script, foreignObject, blur, url, thẻ HTML)'); return; }
+    if (loai === 'path') { var lp = skdPathDiem_(String(p.d || '')).loi; if (lp) { loi.push(lp + ' (' + ten + ')'); return; } }
+    var hop = skdHop_(p);
+    if (!hop) { loi.push('SKD_THIEU_TOA_DO: ' + ten + ' (' + loai + ') thiếu / sai tọa độ'); return; }
+    if (hop[0] < 0 || hop[1] < 0 || hop[2] > SKD_.W || hop[3] > SKD_.H) {
+      loi.push('SKD_TRAN_KHUNG: ' + ten + ' (' + loai + ') ra ngoài khung 0..920 × 0..500 (' + hop.map(function (v) { return Math.round(v); }).join(',') + ')');
+    }
+    ['nhan', 'xac_suat'].forEach(function (k) {
+      var s = skdNfc_(p[k]);
+      if (s.length > SKD_.TOI_DA_NHAN) loi.push('SKD_NHAN_DAI: ' + ten + '.' + k + ' dài ' + s.length + ' > ' + SKD_.TOI_DA_NHAN + " ký tự ('" + s.slice(0, 20) + "…')");
+      if (RE_SKD_SO_DO_CHU_.test(s)) loi.push('SKD_SO_DO_CHU: ' + ten + " là ô chữ tóm tắt đề ('" + s.slice(0, 24) + "') — vẽ đối tượng thật của đề");
+    });
+    trongSo += skdTrongSo_(p);
+    hopChu += skdLaHopChu_(p) ? 1 : 0;
+    var ht = skdHienTu_(p);
+    if (ht > 1) buocDoi[ht] = 1;
+    them(skdDsBuoc_(p.nhanManhOBuoc));
+    them(skdDsBuoc_(p.gachBoOBuoc));
+    (Array.isArray(p.doiTrangThai) ? p.doiTrangThai : []).forEach(function (d) {
+      if (d && typeof d === 'object' && SKD_.TRANG_THAI.indexOf(String(d.trang_thai)) >= 0) them(skdDsBuoc_(d.buoc));
+    });
+    if (soBuoc) {
+      var moc = [ht].concat(skdDsBuoc_(p.nhanManhOBuoc), skdDsBuoc_(p.gachBoOBuoc));
+      var mx = Math.max.apply(null, moc);
+      if (mx > soBuoc) loi.push('SKD_BUOC_VUOT: ' + ten + ' gắn bước ' + mx + ' > ' + soBuoc + ' bước của kịch bản');
+    }
+  });
+  if (trongSo < SKD_.TOI_THIEU_TRUC_QUAN) loi.push('SKD_THIEU_HINH: chỉ ' + trongSo + ' phần tử hình trực quan (< ' + SKD_.TOI_THIEU_TRUC_QUAN + '; nhãn và hộp chữ không tính)');
+  if (hopChu >= 3 && hopChu >= trongSo) loi.push('SKD_SO_DO_CHU: ' + hopChu + ' hộp chữ chiếm ưu thế — cấm sơ đồ khung chữ tóm tắt đề');
+  var nDoi = Object.keys(buocDoi).length;
+  if (nDoi < SKD_.TOI_THIEU_BUOC_DOI) loi.push('SKD_DUNG_IM: chỉ ' + nDoi + ' bước có biến đổi thị giác (cần >= ' + SKD_.TOI_THIEU_BUOC_DOI + ': hienTuBuoc / nhanManhOBuoc / gachBoOBuoc)');
+  return loi;
+}
+function coSanKhauDongHopLe_(kb) {
+  var sk = docSanKhauDong_(kb);
+  return !!sk && !kiemSanKhauDong_(sk, soBuocKb_(kb) || null).length;
+}
+function laBaiSanKhauDong_(r, kb) {
+  var tat = '';
+  try { tat = typeof cauHinh_ === 'function' ? String(cauHinh_('SAN_KHAU_DONG') || '') : ''; } catch (e) { tat = ''; }
+  if (/^(TAT|OFF|0|FALSE)$/i.test(tat.trim())) return false;
+  r = r || {};
+  var mon = String((kb && kb.mon) || r.mon || '').toUpperCase(), id = String((kb && kb.id) || r.id || '');
+  if (!/^(THUC_TE|XAC_SUAT)$/.test(mon)) return false;
+  if ((kb && (kb.kieu_video === 'DAI_10_PHUT' || kb.luong === 'hinh_hoc_thuan' || kb.hinh_phang_chuan || kb.hinh_khong_gian)) || /-10P$/i.test(id)) return false;
+  return soBuocKb_(kb) >= 2;
+}
+function schemaSanKhauDong_() {
+  var so = {type: 'NUMBER'}, ds = {type: 'ARRAY', items: {type: 'INTEGER'}};
+  return {type: 'OBJECT', required: ['mo_ta', 'phan_tu'], properties: {
+    mo_ta: {type: 'STRING'},
+    phan_tu: {type: 'ARRAY', items: {type: 'OBJECT', required: ['loai', 'id', 'hienTuBuoc'], properties: {
+      loai: {type: 'STRING', enum: SKD_.LOAI.slice()}, id: {type: 'STRING'},
+      x: so, y: so, w: so, h: so, r: so, x2: so, y2: so,
+      diem: {type: 'ARRAY', items: {type: 'NUMBER'}}, d: {type: 'STRING'},
+      hang: {type: 'INTEGER'}, cot: {type: 'INTEGER'}, o_khoet: ds, o_to: ds, danh_so: {type: 'BOOLEAN'},
+      trang_thai: {type: 'STRING', enum: SKD_.TRANG_THAI.slice()},
+      doiTrangThai: {type: 'ARRAY', items: {type: 'OBJECT', required: ['buoc', 'trang_thai'], properties: {buoc: {type: 'INTEGER'}, trang_thai: {type: 'STRING', enum: SKD_.TRANG_THAI.slice()}}}},
+      bi: {type: 'ARRAY', items: {type: 'STRING'}}, cha: {type: 'STRING'}, xac_suat: {type: 'STRING'},
+      nhan: {type: 'STRING'}, mau: {type: 'STRING', enum: ['cyan', 'vang', 'do', 'xanh_la', 'xam', 'trang']},
+      hienTuBuoc: {type: 'INTEGER'}, nhanManhOBuoc: ds, gachBoOBuoc: ds,
+      hieuUngVao: {type: 'STRING', enum: SKD_.HIEU_UNG.slice()}}}}}};
+}
+function huongDanSanKhauDong_(kb, r) {
+  var buoc = ((kb.khung4tang || {}).buoc || []).filter(function (b) { return b && typeof b === 'object'; });
+  var dsBuoc = buoc.map(function (b, i) { return 'BƯỚC ' + (i + 1) + ': ' + String(b.nhan || '') + ' — ' + String(b.tieu_de || '') + (b.khi_noi ? ' (lời: "' + String(b.khi_noi).slice(0, 60) + '")' : ''); }).join('\n');
+  return 'Bạn là đạo diễn hình minh họa cho video Toán dọc 9:16. Viết ĐẶC TẢ SÂN KHẤU ĐỘNG (sanKhauDong) cho Tầng 2: vẽ TRỰC TIẾP đối tượng thật của đề bài trên hệ tọa độ viewBox 0 0 920 500 (gốc trên-trái, x sang phải, y xuống dưới).\n' +
+    'ĐỀ: ' + String((r && r.de_bai) || kb.de_bai || '') + '\nĐÁP ÁN: ' + String((r && r.dap_an) || kb.dap_an_cuoi || '') + '\n' +
+    'CÁC BƯỚC GIẢI (số bước dùng cho hienTuBuoc / nhanManhOBuoc / gachBoOBuoc, đánh từ 1):\n' + dsBuoc + '\n' +
+    'PHẦN TỬ (chỉ khai báo, KHÔNG mã, KHÔNG thẻ HTML/SVG, KHÔNG <script>, KHÔNG blur/filter/url): ' +
+    'rect{x,y,w,h} | circle{x,y (tâm),r} | polygon{diem:[x1,y1,x2,y2,...]} | line/arrow{x,y,x2,y2} | path{d: CHỈ lệnh tuyệt đối M L H V C S Q T A Z} | ' +
+    'grid{x,y,w,h,hang,cot,o_khoet:[chỉ số ô từ 0 theo hàng],o_to:[...],danh_so:true đánh số ô còn lại} | box_item{x,y,w,h,trang_thai:dong|mo|bi_loai|chon,doiTrangThai:[{buoc,trang_thai}],bi:["do","xanh","vang"...] bi bên trong} | ' +
+    'tree_node{x,y,cha:id nút cha,xac_suat:nhãn nhánh,nhan} | label{x,y (tâm chữ),nhan}. Mọi phần tử: id, nhan (<= 24 ký tự, số/ký hiệu rõ ràng như "6 cm", "P = 1/3"), mau cyan|vang|do|xanh_la|xam|trang, ' +
+    'hienTuBuoc (bước bắt đầu hiện), nhanManhOBuoc (các bước phát sáng), gachBoOBuoc (từ bước đó trở đi tô đỏ + gạch chéo: khoét bỏ, loại biến cố), hieuUngVao fade|pop|slide_out|draw.\n' +
+    'LUẬT BẮT BUỘC:\n' +
+    '1) Đúng SỐ LƯỢNG và ĐỐI TƯỢNG của đề: đề có n hộp vẽ đủ n box_item (hộp được mở đổi trang_thai "mo" đúng bước mở, hiện bi); đề cắt/khoét/chia lưới vẽ grid đúng hang×cot với o_khoet đúng các ô bị khoét và danh_so cho ô còn lại; đề chuyển động vẽ trục đường + vị trí các vật bằng line/arrow/circle; đề tối ưu vẽ đồ thị (path) / miền (polygon) + điểm tối ưu; đề cây xác suất vẽ tree_node có xac_suat trên nhánh.\n' +
+    '2) Ít nhất 4 phần tử HÌNH (nhãn và hộp chữ không tính) và ít nhất 3 BƯỚC KHÁC NHAU có biến đổi thị giác rõ (xuất hiện thêm, phát sáng, gạch bỏ, đổi trạng thái). CẤM một hình đứng yên từ đầu đến cuối.\n' +
+    '3) CẤM TUYỆT ĐỐI sơ đồ 3–4 khung chữ tóm tắt đề (kiểu "Hình vuông cạnh..." -> "Khoét 4 góc" -> "Mục tiêu: ?"): không dùng rect chứa câu chữ, không nhãn "Mục tiêu / Yêu cầu / Tóm tắt / Dữ kiện / Đề bài".\n' +
+    '4) Mọi tọa độ nằm gọn trong 0..920 × 0..500 (chừa lề >= 20); nhãn chữ cỡ 26 đơn vị, ước rộng 15 đơn vị/ký tự — không để nhãn tràn khung hay đè nhau; tối đa 40 phần tử.\n' +
+    '5) Con số trên hình khớp đề và lời giải (không lộ đáp số trước bước công bố đáp án).\n' +
+    'Trả JSON đúng schema {mo_ta, phan_tu:[...]}.';
+}
+// Lập sanKhauDong (1 lượt Gemini) + cổng kiểm định + vá tối đa 2 lần kèm lý do. Trả true nếu gắn được đặc tả hợp lệ.
+function lapSanKhauDong_(kb, r, sn) {
+  if (!kb || !kb.khung4tang) return false;
+  kb.skd_da_thu = true;
+  var soBuoc = soBuocKb_(kb);
+  var goi = function (p) {
+    var kq = goiGemini_(p, 0.35, {cheDo: 'nang', schema: schemaSanKhauDong_()});
+    if (typeof kq === 'string') { try { kq = JSON.parse(String(kq).replace(/^```(?:json)?|```$/g, '')); } catch (e) { kq = null; } }
+    return kq && Array.isArray(kq.phan_tu) ? {viewBox: [0, 0, SKD_.W, SKD_.H], mo_ta: String(kq.mo_ta || '').slice(0, 160), phan_tu: kq.phan_tu} : null;
+  };
+  var goc = huongDanSanKhauDong_(kb, r);
+  var sk = goi(goc);
+  var loi = sk ? kiemSanKhauDong_(sk, soBuoc) : ['SKD_RONG: Gemini không trả đặc tả'];
+  for (var lan = 0; lan < SKD_.TRAN_VA && loi.length && sk && conDuGoiGemini_(); lan++) {
+    nhatKy_('SAN_KHAU_DONG', ((r && r.id) || '') + ': cổng kiểm định từ chối lần ' + (lan + 1) + ' (' + loi.map(function (x) { return String(x).split(':')[0]; }).join(', ') + ') -> Gemini sửa sanKhauDong');
+    var sua = goi(goc + '\n\nĐẶC TẢ TRƯỚC BỊ CỔNG KIỂM ĐỊNH TỪ CHỐI. LÝ DO CỤ THỂ:\n- ' + loi.slice(0, 8).join('\n- ') +
+      '\nĐẶC TẢ TRƯỚC:\n' + JSON.stringify({mo_ta: sk.mo_ta, phan_tu: sk.phan_tu}).slice(0, 9000) + '\nSửa ĐÚNG các lỗi trên, giữ phần đúng, trả lại toàn bộ sanKhauDong.');
+    if (!sua) break;
+    sk = sua;
+    loi = kiemSanKhauDong_(sk, soBuoc);
+  }
+  if (!sk || loi.length) {
+    delete kb.sanKhauDong;
+    nhatKy_('SAN_KHAU_DONG', ((r && r.id) || '') + ': không đạt cổng kiểm định (' + loi.map(function (x) { return String(x).split(':')[0]; }).slice(0, 6).join(', ') + ') -> giữ sân khấu cũ');
+    return false;
+  }
+  kb.sanKhauDong = sk;
+  nhatKy_('SAN_KHAU_DONG', ((r && r.id) || '') + ': gắn sân khấu động ' + sk.phan_tu.length + ' phần tử, khớp ' + soBuoc + ' bước');
+  return true;
+}
+
+/* ---------- v103 khóa toán hiển thị T3 (bản đôi khung4tang/toan_hien_thi.py) ---------- */
+var SS_XS_ = {'>=': '\\ge', '≥': '\\ge', '\\geq': '\\ge', '\\ge': '\\ge', '<=': '\\le', '≤': '\\le', '\\leq': '\\le', '\\le': '\\le', '>': '>', '<': '<'};
+var RE_SS_XS_ = '(>=|<=|≥|≤|\\\\geq|\\\\leq|\\\\ge|\\\\le|>|<)';
+function chuanKyHieuXacSuat_(s) {
+  if (typeof s !== 'string' || s.indexOf('P') < 0) return s;
+  var t = s;
+  t = t.replace(new RegExp('\\bP\\s*\\(\\s*' + RE_SS_XS_ + '\\s*(\\d+)\\s*\\)', 'g'), function (m, a, n) { return 'P(X ' + SS_XS_[a] + ' ' + n + ')'; });
+  t = t.replace(new RegExp('\\bP\\s*' + RE_SS_XS_ + '(?![=])\\s*(\\d+)(?![\\d.,(])', 'g'), function (m, a, n) { return 'P(X ' + SS_XS_[a] + ' ' + n + ')'; });
+  t = t.replace(/\bP\s*\(\s*(\d+)\s*\)/g, 'P(X = $1)');
+  t = t.replace(/\bP\s*\(\s*\\(?:bar|overline)\s*\{?\s*([A-Z])\s*\}?\s*\)/g, 'P(\\overline{$1})');
+  t = t.replace(/\bP\s*\\(?:bar|overline)\s*\{?\s*([A-Z])\s*\}?/g, 'P(\\overline{$1})');
+  t = t.replace(/\bP\s*\(\s*([A-Z])\s*(?:'|’)\s*\)/g, 'P(\\overline{$1})');
+  return t;
+}
+function tachVeDangThuc_(dong) {
+  var s = String(dong), ra = [], buf = '', sau = 0, qh = '', i = 0;
+  while (i < s.length) {
+    var c = s[i];
+    if ('({['.indexOf(c) >= 0) sau++;
+    else if (')}]'.indexOf(c) >= 0) sau = Math.max(0, sau - 1);
+    if (sau === 0) {
+      if (s.substr(i, 7) === '\\approx') { ra.push([buf, qh]); buf = ''; qh = '≈'; i += 7; continue; }
+      if (c === '≈') { ra.push([buf, qh]); buf = ''; qh = '≈'; i++; continue; }
+      if (c === '=' && (i === 0 || '<>!:=≤≥'.indexOf(s[i - 1]) < 0) && (i + 1 >= s.length || s[i + 1] !== '=')) { ra.push([buf, qh]); buf = ''; qh = '='; i++; continue; }
+    }
+    buf += c;
+    i++;
+  }
+  ra.push([buf, qh]);
+  return ra;
+}
+function chuanBieuThucSo_(ve) {
+  var s = String(ve || '').trim();
+  if (!s || s.indexOf('?') >= 0) return null;
+  s = s.replace(/\\(?:left|right|displaystyle|,|;|!|quad|qquad)/g, ' ').split('\\ ').join(' ');
+  s = s.replace(/\\(?:text|mathrm|textrm|operatorname)\s*\{[^{}]*\}\s*(?:\^\s*\{?\s*[23]\s*\}?)?/g, ' ');
+  s = s.replace(/(?<=[\d)}])\s*(?:dm|cm|mm|km|m|kg|g|ha|l|ml|s|h)\s*(?:\^\s*\{?\s*[23]\s*\}?|²|³)?(?![A-Za-zÀ-ỹ])/g, ' ');
+  s = s.replace(/(?<=[\d)}])\s*(?:đồng|triệu|nghìn|người|viên|bi|thẻ|cách|lần|giờ|phút|giây|lít|năm|tháng)(?![A-Za-zÀ-ỹ])/g, ' ');
+  s = s.split('\\%').join('%').replace(/%/g, '/100');
+  for (var k = 0; k < 6; k++) {
+    var s2 = s.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '(($1)/($2))').replace(/\\sqrt\s*\{([^{}]*)\}/g, '(($1)**0.5)');
+    if (s2 === s) break;
+    s = s2;
+  }
+  s = s.replace(/\\(?:cdot|times)|[×·∙]/g, '*').replace(/\\div|÷|:/g, '/').replace(/\\pi|π/g, '(3.141592653589793)');
+  s = s.replace(/−/g, '-').replace(/–/g, '-').split('{,}').join('.');
+  s = s.replace(/\^\s*\{([^{}]*)\}/g, '**($1)').replace(/\^\s*(\d+)/g, '**$1').replace(/²/g, '**2').replace(/³/g, '**3');
+  s = s.replace(/\{/g, '(').replace(/\}/g, ')').replace(/\[/g, '(').replace(/\]/g, ')');
+  s = s.replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d,])/g, function (m) { return m.split('.').join(''); });
+  s = s.replace(/(\d),(\d)/g, '$1.$2').replace(/\s+/g, '');
+  if (!s || /[^0-9.+\-*/()]/.test(s)) return null;
+  return s.replace(/(\d|\))(\()/g, '$1*$2').replace(/(\))(\d)/g, '$1*$2');
+}
+// Bộ tính an toàn (chỉ số, + - * / ** ngoặc; ** kết hợp phải, dấu trừ một ngôi yếu hơn ** như Python)
+function tinhBieuThucSo_(bt) {
+  var i = 0;
+  var so = function () { var m = /^(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/.exec(bt.slice(i)); if (!m) throw new Error('so'); i += m[0].length; return Number(m[0]); };
+  var nguyenTo = function () { if (bt[i] === '(') { i++; var v = cong(); if (bt[i] !== ')') throw new Error(')'); i++; return v; } return so(); };
+  var mu = function () {
+    var a = nguyenTo();
+    if (bt.substr(i, 2) === '**') { i += 2; var b = motNgoi(); if (Math.abs(b) > 12 || Math.abs(a) > 1e9) throw new Error('mu'); return Math.pow(a, b); }
+    return a;
+  };
+  var motNgoi = function () { if (bt[i] === '-') { i++; return -motNgoi(); } if (bt[i] === '+') { i++; return motNgoi(); } return mu(); };
+  var nhan = function () {
+    var v = motNgoi();
+    while (bt[i] === '*' && bt[i + 1] !== '*' || bt[i] === '/') { var op = bt[i++]; var w = motNgoi(); if (op === '/') { if (w === 0) throw new Error('0'); v /= w; } else v *= w; }
+    return v;
+  };
+  var cong = function () { var v = nhan(); while (bt[i] === '+' || bt[i] === '-') { var op = bt[i++]; var w = nhan(); v = op === '+' ? v + w : v - w; } return v; };
+  var v = cong();
+  if (i !== bt.length) throw new Error('du');
+  return v;
+}
+function giaTriVeSo_(ve) {
+  var bt = chuanBieuThucSo_(ve);
+  if (bt === null) return null;
+  try { var v = tinhBieuThucSo_(bt); return isFinite(v) ? v : null; } catch (e) { return null; }
+}
+function dungSaiVe_(ve) {
+  var re = /\d[.,](\d+)/g, m, mx = -1, s = String(ve).split('{,}').join(',');
+  while ((m = re.exec(s))) mx = Math.max(mx, m[1].length);
+  return mx >= 0 ? 0.5 * Math.pow(10, -mx) * 1.001 : 0;
+}
+function khopVeSo_(a, va, b, vb, qh) {
+  var tol = Math.max(dungSaiVe_(a), dungSaiVe_(b), 1e-9 * Math.max(1, Math.abs(va), Math.abs(vb)));
+  if (qh === '≈') tol = Math.max(tol, 0.011 * Math.max(Math.abs(va), Math.abs(vb)), 0.0051);
+  return Math.abs(va - vb) <= tol;
+}
+function kiemChuoiDangThuc_(dong) {
+  if (typeof dong !== 'string' || (dong.indexOf('=') < 0 && dong.indexOf('≈') < 0 && dong.indexOf('\\approx') < 0)) return [];
+  var ve = tachVeDangThuc_(dong);
+  if (ve.length < 2) return [];
+  var so = ve.map(function (x) { return [x[0].trim(), giaTriVeSo_(x[0]), x[1]]; });
+  var co = [];
+  so.forEach(function (x, i) { if (x[1] !== null) co.push(i); });
+  var loi = [];
+  for (var k = 0; k + 1 < co.length; k++) {
+    var i = co[k], j = co[k + 1], qh = '=';
+    for (var x = i + 1; x <= j; x++) if (so[x][2] === '≈') qh = '≈';
+    if (!khopVeSo_(so[i][0], so[i][1], so[j][0], so[j][1], qh)) {
+      loi.push("TOAN_DANG_THUC_SAI: '" + so[i][0] + "' (= " + Number(so[i][1].toPrecision(6)) + ') ' + qh + " '" + so[j][0] + "' (= " + Number(so[j][1].toPrecision(6)) + ') lệch giá trị trong dòng "' + dong.slice(0, 80) + '"');
+    }
+  }
+  return loi;
+}
+// BP2: chuẩn ký hiệu xác suất tại chỗ + gom lỗi đẳng thức trên thẻ T3 / màn hình cảnh (TT / VD) -> 1 lượt AI sửa, sau đó chỉ cảnh báo
+function loiDangThucKb_(kb) {
+  if (!kb || typeof kb !== 'object' || kb.luong === 'hinh_hoc_thuan' || kb.hinh_phang_chuan || kb.hinh_khong_gian) return [];
+  var loi = [];
+  (((kb.khung4tang || {}).buoc) || []).forEach(function (b, j) {
+    ((b && b.the) || []).forEach(function (th) {
+      if (!th || typeof th !== 'object') return;
+      if (Array.isArray(th.dong)) th.dong = th.dong.map(function (d) { return typeof d === 'string' ? chuanKyHieuXacSuat_(d) : d; });
+      if (typeof th.noi_dung === 'string') th.noi_dung = chuanKyHieuXacSuat_(th.noi_dung);
+      (Array.isArray(th.dong) ? th.dong : []).concat(typeof th.noi_dung === 'string' ? [th.noi_dung] : []).forEach(function (d) {
+        kiemChuoiDangThuc_(String(d)).forEach(function (x) { loi.push(x.replace(': ', ': bước ' + (j + 1) + ' ')); });
+      });
+    });
+  });
+  (kb.canh || []).forEach(function (c, i) {
+    if (!c || !Array.isArray(c.noi_dung_man_hinh)) return;
+    c.noi_dung_man_hinh = c.noi_dung_man_hinh.map(function (d) { return typeof d === 'string' ? chuanKyHieuXacSuat_(d) : d; });
+    c.noi_dung_man_hinh.forEach(function (d) { kiemChuoiDangThuc_(String(d)).forEach(function (x) { loi.push(x.replace(': ', ': cảnh ' + (i + 1) + ' ')); }); });
+  });
+  return loi;
+}

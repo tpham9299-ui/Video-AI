@@ -4196,6 +4196,8 @@ function congLocSomBP2_(kb, r) {
   // 3) Không thiếu hình Tầng 2 (giữ nguyên luật Allowlist THUC_TE + sân khấu 2D XAC_SUAT)
   if (!k4 || !Array.isArray(k4.buoc) || !k4.buoc.length) {
     loi.push('t2_trong: thiếu khung4tang.buoc cho bài ngắn ' + (mon || 'Khung4Tang'));
+  } else if (typeof coSanKhauDongHopLe_ === 'function' && coSanKhauDongHopLe_(kb)) {
+    // v103: sanKhauDong đã qua cổng kiểm định (>= 4 hình thật, >= 3 bước biến đổi) -> Tầng 2 có hình khớp đề
   } else if (typeof thucTeNgan_ === 'function' && thucTeNgan_(kb, r)) {
     var plTT = phanLoaiLoiCung_([], [], kb);
     (plTT.nang || []).forEach(function (x) { if (/^t2_trong|^THU_TU_TOI_UU/.test(String(x))) loi.push(x); });
