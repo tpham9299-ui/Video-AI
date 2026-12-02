@@ -1,0 +1,235 @@
+{
+ "id": "TT-QA-SKD-RAO",
+ "mon": "THUC_TE",
+ "luong": "thuc_te_xac_suat",
+ "lop": "10",
+ "tieu_de": "Rào vườn ven sông",
+ "chu_de": "Diện tích lớn nhất",
+ "chu_de_ngan": "DIỆN TÍCH LỚN NHẤT",
+ "cau_hook": "60 M LƯỚI RÀO VƯỜN VEN SÔNG, DIỆN TÍCH LỚN NHẤT LÀ BAO NHIÊU?",
+ "de_bai": "Bác Ba có 60 m lưới để rào một mảnh vườn hình chữ nhật ven sông, cạnh giáp bờ sông không rào. Tìm diện tích lớn nhất của mảnh vườn.",
+ "dap_an_cuoi": "450",
+ "canh": [
+  {
+   "so": 1,
+   "loai": "de_bai",
+   "loi_thoai": "Bác Ba có 60 mét lưới rào vườn ven sông, cạnh giáp sông không rào. Diện tích lớn nhất là bao nhiêu?",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 2,
+   "loai": "phan_tich",
+   "loi_thoai": "Gọi x là cạnh vuông góc bờ sông, cạnh song song bờ dài 60 trừ 2x.",
+   "noi_dung_man_hinh": [
+    "y = 60 - 2x"
+   ]
+  },
+  {
+   "so": 3,
+   "loai": "tinh_toan",
+   "loi_thoai": "Diện tích S bằng x nhân 60 trừ 2x, là một parabol úp xuống.",
+   "noi_dung_man_hinh": [
+    "S = x(60 - 2x)"
+   ]
+  },
+  {
+   "so": 4,
+   "loai": "dap_an",
+   "loi_thoai": "Đỉnh parabol tại x bằng 15, nên diện tích lớn nhất bằng 450 mét vuông.",
+   "noi_dung_man_hinh": [
+    "S_{max} = 450"
+   ]
+  },
+  {
+   "so": 5,
+   "loai": "ket_luan",
+   "loi_thoai": "Nhớ mẹo: cạnh song song bờ gấp đôi cạnh vuông góc nhé!",
+   "noi_dung_man_hinh": []
+  }
+ ],
+ "khung4tang": {
+  "de_ghim": [
+   {
+    "id": "l",
+    "nhan": "60 \\text{ m lưới}"
+   },
+   {
+    "id": "s",
+    "nhan": "S_{max} = ?"
+   }
+  ],
+  "buoc": [
+   {
+    "canh": 1,
+    "nhan": "Đề bài",
+    "tieu_de": "Rào 3 cạnh, bỏ bờ sông",
+    "the": [
+     {
+      "loai": "chu",
+      "noi_dung": "Tổng lưới 60 m"
+     }
+    ]
+   },
+   {
+    "canh": 2,
+    "khi_noi": "Gọi x là cạnh",
+    "nhan": "Đặt ẩn",
+    "tieu_de": "Cạnh song song bờ",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "y = 60 - 2x"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 3,
+    "khi_noi": "Diện tích S bằng",
+    "nhan": "Lập hàm",
+    "tieu_de": "Hàm diện tích",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "S = x(60 - 2x)"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 4,
+    "khi_noi": "Đỉnh parabol",
+    "nhan": "Đáp án",
+    "tieu_de": "Diện tích lớn nhất",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "S_{max} = 15 \\cdot 30 = 450\\text{ m}^2"
+      ],
+      "chot": true
+     }
+    ]
+   }
+  ]
+ },
+ "tom_tat_3_buoc": [
+  {
+   "chien_thuat": "Gọi x là cạnh vuông góc bờ",
+   "cong_thuc": "y = 60 - 2x"
+  },
+  {
+   "chien_thuat": "Lập hàm diện tích",
+   "cong_thuc": "S = x(60 - 2x)"
+  },
+  {
+   "chien_thuat": "Đỉnh parabol tại x = 15",
+   "cong_thuc": "S_{max} = 450"
+  }
+ ],
+ "tuyen_t2": "san_khau_dong",
+ "sanKhauDong": {
+  "viewBox": [
+   0,
+   0,
+   920,
+   500
+  ],
+  "mo_ta": "Vườn chữ nhật ven sông rào 3 cạnh, thước đo x / 60 − 2x, đồ thị S(x)",
+  "phan_tu": [
+   {
+    "loai": "land_fence",
+    "id": "vuon",
+    "x": 150,
+    "y": 130,
+    "w": 380,
+    "h": 200,
+    "canhRao": [
+     "trai",
+     "duoi",
+     "phai"
+    ],
+    "boSong": "tren",
+    "hienTuBuoc": 1,
+    "nhanManhOBuoc": [
+     1,
+     4
+    ],
+    "hieuUngVao": "draw"
+   },
+   {
+    "loai": "label",
+    "id": "song",
+    "x": 340,
+    "y": 52,
+    "nhan": "Bờ sông: không rào",
+    "mau": "cyan",
+    "hienTuBuoc": 1
+   },
+   {
+    "loai": "dim_line",
+    "id": "kt_x",
+    "x": 150,
+    "y": 130,
+    "x2": 150,
+    "y2": 330,
+    "lech": 44,
+    "nhan": "x",
+    "hienTuBuoc": 2,
+    "nhanManhOBuoc": [
+     2
+    ]
+   },
+   {
+    "loai": "dim_line",
+    "id": "kt_y",
+    "x": 150,
+    "y": 330,
+    "x2": 530,
+    "y2": 330,
+    "lech": 40,
+    "nhan": "60 − 2x",
+    "hienTuBuoc": 2
+   },
+   {
+    "loai": "chart_25d",
+    "id": "ham_s",
+    "x": 600,
+    "y": 120,
+    "w": 290,
+    "h": 230,
+    "kieuBieuDo": "duong",
+    "giaTri": [
+     0,
+     250,
+     400,
+     450,
+     400,
+     250,
+     0
+    ],
+    "diemNhan": 3,
+    "donVi": "m²",
+    "nhan": "S(x)",
+    "hienTuBuoc": 3,
+    "nhanManhOBuoc": [
+     4
+    ],
+    "hieuUngVao": "draw"
+   },
+   {
+    "loai": "label",
+    "id": "kq",
+    "x": 460,
+    "y": 470,
+    "nhan": "x = 15 → S = 450 m²",
+    "hienTuBuoc": 4,
+    "nhanManhOBuoc": [
+     4
+    ]
+   }
+  ]
+ }
+}

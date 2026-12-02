@@ -1,0 +1,226 @@
+{
+ "id": "TT-QA-SKD-BE",
+ "mon": "THUC_TE",
+ "luong": "thuc_te_xac_suat",
+ "lop": "10",
+ "tieu_de": "Bể trụ bơm thêm nước",
+ "chu_de": "Thể tích khối trụ",
+ "chu_de_ngan": "THỂ TÍCH KHỐI TRỤ",
+ "cau_hook": "BƠM THÊM 1,57 M³ NƯỚC, MỰC NƯỚC TRONG BỂ TRỤ CAO BAO NHIÊU?",
+ "de_bai": "Một bể nước hình trụ bán kính đáy 1 m, cao 2 m, đang chứa nước cao 0,5 m. Bơm thêm 1,57 m³ nước. Hỏi mực nước trong bể cao bao nhiêu mét?",
+ "dap_an_cuoi": "1",
+ "canh": [
+  {
+   "so": 1,
+   "loai": "de_bai",
+   "loi_thoai": "Bể trụ bán kính 1 mét, cao 2 mét, đang có nước cao 0,5 mét. Bơm thêm 1,57 mét khối thì nước cao bao nhiêu?",
+   "noi_dung_man_hinh": []
+  },
+  {
+   "so": 2,
+   "loai": "phan_tich",
+   "loi_thoai": "Thể tích nước bằng pi r bình phương h, với r bằng 1 mét.",
+   "noi_dung_man_hinh": [
+    "V = \\pi r^2 h"
+   ]
+  },
+  {
+   "so": 3,
+   "loai": "tinh_toan",
+   "loi_thoai": "Bơm thêm 1,57 mét khối, mực nước dâng thêm 1,57 chia pi, khoảng 0,5 mét.",
+   "noi_dung_man_hinh": [
+    "\\Delta h \\approx 0{,}5"
+   ]
+  },
+  {
+   "so": 4,
+   "loai": "dap_an",
+   "loi_thoai": "Vậy mực nước trong bể cao 1 mét.",
+   "noi_dung_man_hinh": [
+    "h = 1"
+   ]
+  },
+  {
+   "so": 5,
+   "loai": "ket_luan",
+   "loi_thoai": "Thể tích tỉ lệ thuận với chiều cao cột nước nhé!",
+   "noi_dung_man_hinh": []
+  }
+ ],
+ "khung4tang": {
+  "de_ghim": [
+   {
+    "id": "r",
+    "nhan": "r = 1\\text{ m}"
+   },
+   {
+    "id": "h",
+    "nhan": "h = ?"
+   }
+  ],
+  "buoc": [
+   {
+    "canh": 1,
+    "nhan": "Đề bài",
+    "tieu_de": "Bể trụ đang có nước",
+    "the": [
+     {
+      "loai": "chu",
+      "noi_dung": "Nước cao 0,5 m"
+     }
+    ]
+   },
+   {
+    "canh": 2,
+    "khi_noi": "Thể tích nước",
+    "nhan": "Phân tích",
+    "tieu_de": "Thể tích khối trụ",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "V = \\pi r^2 h"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 3,
+    "khi_noi": "Bơm thêm",
+    "nhan": "Tính toán",
+    "tieu_de": "Mực nước dâng thêm",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "\\Delta h = \\dfrac{1{,}57}{\\pi \\cdot 1^2} \\approx 0{,}5\\text{ m}"
+      ]
+     }
+    ]
+   },
+   {
+    "canh": 4,
+    "khi_noi": "Vậy mực nước",
+    "nhan": "Đáp án",
+    "tieu_de": "Mực nước mới",
+    "the": [
+     {
+      "loai": "cong_thuc",
+      "dong": [
+       "h = 0{,}5 + 0{,}5 = 1\\text{ m}"
+      ],
+      "chot": true
+     }
+    ]
+   }
+  ]
+ },
+ "tom_tat_3_buoc": [
+  {
+   "chien_thuat": "Thể tích theo chiều cao",
+   "cong_thuc": "V = \\pi r^2 h"
+  },
+  {
+   "chien_thuat": "Phần nước bơm thêm",
+   "cong_thuc": "\\Delta h = \\dfrac{1{,}57}{\\pi} \\approx 0{,}5"
+  },
+  {
+   "chien_thuat": "Cộng mực nước cũ",
+   "cong_thuc": "h = 0{,}5 + 0{,}5 = 1"
+  }
+ ],
+ "tuyen_t2": "san_khau_dong",
+ "sanKhauDong": {
+  "viewBox": [
+   0,
+   0,
+   920,
+   500
+  ],
+  "mo_ta": "Bể trụ kính, mực nước dâng từ 0,5 m lên 1 m khi bơm thêm",
+  "phan_tu": [
+   {
+    "loai": "cylinder_tank",
+    "id": "be",
+    "x": 320,
+    "y": 60,
+    "w": 240,
+    "h": 340,
+    "chatLieu": "kinh",
+    "mucNuoc": 0.25,
+    "doiMucNuoc": [
+     {
+      "buoc": 3,
+      "muc": 0.5
+     }
+    ],
+    "hienTuBuoc": 1,
+    "nhanManhOBuoc": [
+     1,
+     4
+    ],
+    "hieuUngVao": "pop"
+   },
+   {
+    "loai": "dim_line",
+    "id": "kt_cao",
+    "x": 560,
+    "y": 60,
+    "x2": 560,
+    "y2": 400,
+    "lech": -46,
+    "nhan": "2 m",
+    "hienTuBuoc": 2
+   },
+   {
+    "loai": "dim_line",
+    "id": "kt_r",
+    "x": 440,
+    "y": 60,
+    "x2": 560,
+    "y2": 60,
+    "lech": -26,
+    "nhan": "r = 1 m",
+    "hienTuBuoc": 2
+   },
+   {
+    "loai": "dim_line",
+    "id": "kt_nuoc",
+    "x": 320,
+    "y": 362,
+    "x2": 320,
+    "y2": 230,
+    "lech": -44,
+    "nhan": "h = ?",
+    "hienTuBuoc": 3,
+    "nhanManhOBuoc": [
+     4
+    ]
+   },
+   {
+    "loai": "arrow",
+    "id": "bom",
+    "x": 820,
+    "y": 110,
+    "x2": 600,
+    "y2": 190,
+    "nhan": "+1,57 m³",
+    "mau": "cyan",
+    "hienTuBuoc": 3,
+    "anTuBuoc": 4,
+    "hieuUngVao": "draw"
+   },
+   {
+    "loai": "label",
+    "id": "kq",
+    "x": 440,
+    "y": 470,
+    "nhan": "Mực nước cao 1 m",
+    "hienTuBuoc": 4,
+    "nhanManhOBuoc": [
+     4
+    ]
+   }
+  ]
+ }
+}

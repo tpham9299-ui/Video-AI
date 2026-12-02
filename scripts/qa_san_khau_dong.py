@@ -1,9 +1,11 @@
-"""v103 (Phần 2/2) — QA trực quan Sân khấu động toàn chiều rộng trên 2 bài từng lỗi (video_1 / video_2).
+"""v104 — QA trực quan Sân khấu động Tactile 2.5D (phong cách DUY NHẤT của THUC_TE & XAC_SUAT) trên 4 bài.
 
 Dữ liệu QA (KHÔNG nằm trong logic sản xuất) ghi vào mau/qa_sankhaudong/*.json, chạy chuanbi.py --gia-lap ra props,
-rồi chụp 6 ảnh PNG (scale 1) vào out/qa_sankhaudong/ bằng scripts/qa_chup_khung.mjs:
+rồi chụp 8 ảnh PNG (scale 1) vào out/qa_sankhaudong/ bằng scripts/qa_chup_khung.mjs:
   Bài 1 (XS 3 hộp mở 2):  xs_b1_mo_2_hop.png | xs_b3_bien_co_doi.png | xs_outro.png
   Bài 2 (TT khoét góc):   tt_b1_khoet_4_goc.png | tt_b2_danh_so.png | tt_b3_khoet_20_goc.png
+  Bài 3 (TT rào vườn ven sông, land_fence + dim_line + chart_25d):   tt_rao_vuon_song.png
+  Bài 4 (TT bể trụ chứa nước, cylinder_tank + dim_line + mực nước):  tt_be_tru_muc_nuoc.png
 Chạy: python -X utf8 scripts/qa_san_khau_dong.py [--khong-chup]
 """
 import copy
@@ -48,18 +50,18 @@ def kb_xs():
         ],
     })
     kb["canh"] = [
-        _canh(1, "de_bai", "Có ba hộp, mỗi hộp một thẻ xanh một thẻ đỏ. Mở hai hộp, khả năng có thẻ xanh là bao nhiêu?"),
-        _canh(2, "phan_tich", "Ta mở hai hộp, mỗi hộp rút một thẻ, nên có hai nhân hai bằng bốn kết quả.", ["n(\\Omega) = 4"]),
-        _canh(3, "tinh_toan", "Biến cố đối là cả hai thẻ đều đỏ, chỉ có một trường hợp trong bốn.", ["P(\\bar{A}) = 1/4"]),
-        _canh(4, "dap_an", "Vậy xác suất có ít nhất một thẻ xanh bằng một trừ một phần tư, tức ba phần tư.", ["P(A) = 3/4"]),
-        _canh(5, "thu_lai", "Thử lại: ba cặp có thẻ xanh trên bốn cặp, đúng ba phần tư.", ["3/4"]),
+        _canh(1, "de_bai", "Có 3 hộp, mỗi hộp 1 thẻ xanh 1 thẻ đỏ. Mở 2 hộp, khả năng có thẻ xanh là bao nhiêu?"),
+        _canh(2, "phan_tich", "Ta mở 2 hộp, mỗi hộp rút 1 thẻ, nên có 2 nhân 2 bằng 4 kết quả.", ["n(\\Omega) = 4"]),
+        _canh(3, "tinh_toan", "Biến cố đối là cả 2 thẻ đều đỏ, chỉ có 1 trường hợp trong 4.", ["P(\\bar{A}) = 1/4"]),
+        _canh(4, "dap_an", "Vậy xác suất có ít nhất 1 thẻ xanh bằng 1 trừ 1 phần 4, tức 3 phần 4.", ["P(A) = 3/4"]),
+        _canh(5, "thu_lai", "Thử lại: 3 cặp có thẻ xanh trên 4 cặp, đúng 3 phần 4.", ["3/4"]),
         _canh(6, "ket_luan", "Nhớ mẹo biến cố đối khi gặp chữ ít nhất nhé!"),
     ]
     kb["khung4tang"] = {
         "de_ghim": [{"id": "n", "nhan": "3 \\text{ hộp, mở 2}"}, {"id": "p", "nhan": "P(A) = ?"}],
         "buoc": [
             {"canh": 1, "nhan": "Đề bài", "tieu_de": "3 hộp, mở 2 hộp", "the": [{"loai": "chu", "noi_dung": "Mỗi hộp: 1 xanh, 1 đỏ"}]},
-            {"canh": 2, "khi_noi": "Ta mở hai hộp", "nhan": "Phân tích", "tieu_de": "Mở 2 hộp, rút mỗi hộp 1 thẻ",
+            {"canh": 2, "khi_noi": "Ta mở 2 hộp", "nhan": "Phân tích", "tieu_de": "Mở 2 hộp, rút mỗi hộp 1 thẻ",
              "the": [{"loai": "cong_thuc", "dong": ["n(\\Omega) = 2 \\cdot 2 = 4"]}]},
             {"canh": 3, "khi_noi": "Biến cố đối", "nhan": "Tính toán", "tieu_de": "Biến cố đối: 2 thẻ đỏ",
              "the": [{"loai": "cong_thuc", "dong": ["P(\\bar{A}) = \\dfrac{1}{4}"]}]},
@@ -106,24 +108,24 @@ def kb_tt():
         ],
     })
     kb["canh"] = [
-        _canh(1, "de_bai", "Tấm bìa vuông cạnh mười đề-xi-mét, khoét góc hai lần thì còn lại bao nhiêu?"),
-        _canh(2, "phan_tich", "Chia tấm bìa thành chín ô và khoét bỏ bốn ô ở góc.", ["S_0 = 100"]),
-        _canh(3, "phan_tich", "Còn lại năm ô, đánh số từ một đến năm, tức năm phần chín diện tích.", ["S_1 = 5/9 S_0"]),
-        _canh(4, "tinh_toan", "Mỗi ô còn lại lại chia chín phần nhỏ hơn.", []),
-        _canh(5, "tinh_toan", "Khoét tiếp hai mươi góc tí hon, diện tích nhân thêm năm phần chín.", ["S_2 = (5/9)^2 S_0"]),
-        _canh(6, "dap_an", "Vậy diện tích còn lại là hai nghìn năm trăm phần tám mươi mốt đề-xi-mét vuông.", ["2500/81"]),
+        _canh(1, "de_bai", "Tấm bìa vuông cạnh 10 đề-xi-mét, khoét góc 2 lần thì còn lại bao nhiêu?"),
+        _canh(2, "phan_tich", "Chia tấm bìa thành 9 ô và khoét bỏ 4 ô ở góc.", ["S_0 = 100"]),
+        _canh(3, "phan_tich", "Còn lại 5 ô, đánh số từ 1 đến 5, tức 5 phần 9 diện tích.", ["S_1 = 5/9 S_0"]),
+        _canh(4, "tinh_toan", "Mỗi ô còn lại lại chia 9 phần nhỏ hơn.", []),
+        _canh(5, "tinh_toan", "Khoét tiếp 20 góc tí hon, diện tích nhân thêm 5 phần 9.", ["S_2 = (5/9)^2 S_0"]),
+        _canh(6, "dap_an", "Vậy diện tích còn lại là 2500 phần 81 đề-xi-mét vuông.", ["2500/81"]),
     ]
     kb["khung4tang"] = {
         "de_ghim": [{"id": "a", "nhan": "a = 10\\text{ dm}"}, {"id": "s", "nhan": "S_2 = ?"}],
         "buoc": [
             {"canh": 1, "nhan": "Đề bài", "tieu_de": "Hình vuông cạnh 10 dm", "the": [{"loai": "chu", "noi_dung": "Chia 9 ô, khoét góc 2 lần"}]},
-            {"canh": 2, "khi_noi": "khoét bỏ bốn ô", "nhan": "Phân tích", "tieu_de": "Khoét 4 góc",
+            {"canh": 2, "khi_noi": "khoét bỏ 4 ô", "nhan": "Phân tích", "tieu_de": "Khoét 4 góc",
              "the": [{"loai": "cong_thuc", "dong": ["S_0 = 10^2 = 100\\text{ dm}^2"]}]},
-            {"canh": 3, "khi_noi": "Còn lại năm ô", "nhan": "Phân tích", "tieu_de": "Còn 5 hình vuông",
+            {"canh": 3, "khi_noi": "Còn lại 5 ô", "nhan": "Phân tích", "tieu_de": "Còn 5 hình vuông",
              "the": [{"loai": "cong_thuc", "dong": ["S_1 = \\dfrac{5}{9} S_0"]}]},
-            {"canh": 4, "khi_noi": "lại chia chín", "nhan": "Tính toán", "tieu_de": "Chia nhỏ 5 hình vuông",
+            {"canh": 4, "khi_noi": "lại chia 9", "nhan": "Tính toán", "tieu_de": "Chia nhỏ 5 hình vuông",
              "the": [{"loai": "chu", "noi_dung": "Mỗi ô chia tiếp 9 phần"}]},
-            {"canh": 5, "khi_noi": "hai mươi góc", "nhan": "Tính toán", "tieu_de": "Khoét tiếp 20 góc",
+            {"canh": 5, "khi_noi": "20 góc", "nhan": "Tính toán", "tieu_de": "Khoét tiếp 20 góc",
              "the": [{"loai": "cong_thuc", "dong": ["S_2 = \\left(\\dfrac{5}{9}\\right)^2 S_0"]}]},
             {"canh": 6, "khi_noi": "Vậy diện tích", "nhan": "Đáp án", "tieu_de": "Diện tích còn lại",
              "the": [{"loai": "cong_thuc", "dong": ["S_2 = \\dfrac{2500}{81} \\approx 30{,}86\\text{ dm}^2"], "chot": True}]},
@@ -133,8 +135,8 @@ def kb_tt():
     phan_tu = [
         {"loai": "grid", "id": "luoi", "x": x0, "y": y0, "w": 3 * c, "h": 3 * c, "hang": 3, "cot": 3, "o_khoet": [0, 2, 6, 8],
          "danh_so": True, "danhSoTuBuoc": 3, "hienTuBuoc": 1, "gachBoOBuoc": [2], "nhanManhOBuoc": [3], "anTuBuoc": 4, "hieuUngVao": "draw"},
-        {"loai": "line", "id": "canh", "x": x0, "y": 370, "x2": x0 + 3 * c, "y2": 370, "nhan": "10 dm", "hienTuBuoc": 1},
-        {"loai": "arrow", "id": "mui", "x": 720, "y": 60, "x2": 625, "y2": 70, "nhan": "khoét 4 góc", "mau": "do", "hienTuBuoc": 2, "anTuBuoc": 3},
+        {"loai": "dim_line", "id": "canh", "x": x0, "y": 348, "x2": x0 + 3 * c, "y2": 348, "lech": 26, "nhan": "10 dm", "hienTuBuoc": 1},
+        {"loai": "arrow", "id": "mui", "x": 830, "y": 170, "x2": 650, "y2": 80, "nhan": "khoét 4 góc", "mau": "do", "hienTuBuoc": 2, "anTuBuoc": 3},
         {"loai": "label", "id": "s1", "x": 460, "y": 440, "nhan": "Còn 5/9 diện tích", "hienTuBuoc": 3, "anTuBuoc": 4, "nhanManhOBuoc": [3]},
         {"loai": "label", "id": "s2", "x": 460, "y": 440, "nhan": "Còn (5/9)² diện tích", "hienTuBuoc": 5, "nhanManhOBuoc": [5, 6]},
     ]
@@ -144,6 +146,106 @@ def kb_tt():
                         "hang": 3, "cot": 3, "o_khoet": [0, 2, 6, 8], "hienTuBuoc": 4, "gachBoOBuoc": [5], "hieuUngVao": "pop"})
     kb["sanKhauDong"] = {"viewBox": [0, 0, 920, 500], "mo_ta": "Hình vuông 10 dm chia 3×3, khoét 4 góc, rồi khoét tiếp 20 góc tí hon",
                          "phan_tu": phan_tu}
+    return kb
+
+
+# ------------------------------------------------------------------ Bài 3: rào vườn chữ nhật ven sông (land_fence + dim_line + chart_25d)
+def _kb_thuc_te_goc():
+    kb = json.load(open(os.path.join(GOC, "mau", "v102_6", "rao_vuon_bo_song.json"), encoding="utf8"))
+    kb.pop("cta", None)
+    kb["khung4tang"].pop("canh_3d_vector", None)
+    kb["tuyen_t2"] = "san_khau_dong"   # bài mới: khóa 1 tuyến SanKhauDong
+    return kb
+
+
+def kb_rao():
+    kb = _kb_thuc_te_goc()
+    kb.update({
+        "id": "TT-QA-SKD-RAO", "tieu_de": "Rào vườn ven sông", "chu_de": "Diện tích lớn nhất", "chu_de_ngan": "DIỆN TÍCH LỚN NHẤT",
+        "cau_hook": "60 M LƯỚI RÀO VƯỜN VEN SÔNG, DIỆN TÍCH LỚN NHẤT LÀ BAO NHIÊU?",
+        "de_bai": "Bác Ba có 60 m lưới để rào một mảnh vườn hình chữ nhật ven sông, cạnh giáp bờ sông không rào. "
+                  "Tìm diện tích lớn nhất của mảnh vườn.",
+        "dap_an_cuoi": "450",
+        "tom_tat_3_buoc": [
+            {"chien_thuat": "Gọi x là cạnh vuông góc bờ", "cong_thuc": "y = 60 - 2x"},
+            {"chien_thuat": "Lập hàm diện tích", "cong_thuc": "S = x(60 - 2x)"},
+            {"chien_thuat": "Đỉnh parabol tại x = 15", "cong_thuc": "S_{max} = 450"},
+        ],
+    })
+    kb["canh"] = [
+        _canh(1, "de_bai", "Bác Ba có 60 mét lưới rào vườn ven sông, cạnh giáp sông không rào. Diện tích lớn nhất là bao nhiêu?"),
+        _canh(2, "phan_tich", "Gọi x là cạnh vuông góc bờ sông, cạnh song song bờ dài 60 trừ 2x.", ["y = 60 - 2x"]),
+        _canh(3, "tinh_toan", "Diện tích S bằng x nhân 60 trừ 2x, là một parabol úp xuống.", ["S = x(60 - 2x)"]),
+        _canh(4, "dap_an", "Đỉnh parabol tại x bằng 15, nên diện tích lớn nhất bằng 450 mét vuông.", ["S_{max} = 450"]),
+        _canh(5, "ket_luan", "Nhớ mẹo: cạnh song song bờ gấp đôi cạnh vuông góc nhé!"),
+    ]
+    kb["khung4tang"] = {
+        "de_ghim": [{"id": "l", "nhan": "60 \\text{ m lưới}"}, {"id": "s", "nhan": "S_{max} = ?"}],
+        "buoc": [
+            {"canh": 1, "nhan": "Đề bài", "tieu_de": "Rào 3 cạnh, bỏ bờ sông", "the": [{"loai": "chu", "noi_dung": "Tổng lưới 60 m"}]},
+            {"canh": 2, "khi_noi": "Gọi x là cạnh", "nhan": "Đặt ẩn", "tieu_de": "Cạnh song song bờ", "the": [{"loai": "cong_thuc", "dong": ["y = 60 - 2x"]}]},
+            {"canh": 3, "khi_noi": "Diện tích S bằng", "nhan": "Lập hàm", "tieu_de": "Hàm diện tích", "the": [{"loai": "cong_thuc", "dong": ["S = x(60 - 2x)"]}]},
+            {"canh": 4, "khi_noi": "Đỉnh parabol", "nhan": "Đáp án", "tieu_de": "Diện tích lớn nhất",
+             "the": [{"loai": "cong_thuc", "dong": ["S_{max} = 15 \\cdot 30 = 450\\text{ m}^2"], "chot": True}]},
+        ],
+    }
+    phan_tu = [
+        {"loai": "land_fence", "id": "vuon", "x": 150, "y": 130, "w": 380, "h": 200, "canhRao": ["trai", "duoi", "phai"], "boSong": "tren",
+         "hienTuBuoc": 1, "nhanManhOBuoc": [1, 4], "hieuUngVao": "draw"},
+        {"loai": "label", "id": "song", "x": 340, "y": 52, "nhan": "Bờ sông: không rào", "mau": "cyan", "hienTuBuoc": 1},
+        {"loai": "dim_line", "id": "kt_x", "x": 150, "y": 130, "x2": 150, "y2": 330, "lech": 44, "nhan": "x", "hienTuBuoc": 2, "nhanManhOBuoc": [2]},
+        {"loai": "dim_line", "id": "kt_y", "x": 150, "y": 330, "x2": 530, "y2": 330, "lech": 40, "nhan": "60 − 2x", "hienTuBuoc": 2},
+        {"loai": "chart_25d", "id": "ham_s", "x": 600, "y": 120, "w": 290, "h": 230, "kieuBieuDo": "duong", "giaTri": [0, 250, 400, 450, 400, 250, 0],
+         "diemNhan": 3, "donVi": "m²", "nhan": "S(x)", "hienTuBuoc": 3, "nhanManhOBuoc": [4], "hieuUngVao": "draw"},
+        {"loai": "label", "id": "kq", "x": 460, "y": 470, "nhan": "x = 15 → S = 450 m²", "hienTuBuoc": 4, "nhanManhOBuoc": [4]},
+    ]
+    kb["sanKhauDong"] = {"viewBox": [0, 0, 920, 500], "mo_ta": "Vườn chữ nhật ven sông rào 3 cạnh, thước đo x / 60 − 2x, đồ thị S(x)", "phan_tu": phan_tu}
+    return kb
+
+
+# ------------------------------------------------------------------ Bài 4: bể trụ chứa nước (cylinder_tank + dim_line + mực nước dâng)
+def kb_be():
+    kb = _kb_thuc_te_goc()
+    kb.update({
+        "id": "TT-QA-SKD-BE", "tieu_de": "Bể trụ bơm thêm nước", "chu_de": "Thể tích khối trụ", "chu_de_ngan": "THỂ TÍCH KHỐI TRỤ",
+        "cau_hook": "BƠM THÊM 1,57 M³ NƯỚC, MỰC NƯỚC TRONG BỂ TRỤ CAO BAO NHIÊU?",
+        "de_bai": "Một bể nước hình trụ bán kính đáy 1 m, cao 2 m, đang chứa nước cao 0,5 m. Bơm thêm 1,57 m³ nước. "
+                  "Hỏi mực nước trong bể cao bao nhiêu mét?",
+        "dap_an_cuoi": "1",
+        "tom_tat_3_buoc": [
+            {"chien_thuat": "Thể tích theo chiều cao", "cong_thuc": "V = \\pi r^2 h"},
+            {"chien_thuat": "Phần nước bơm thêm", "cong_thuc": "\\Delta h = \\dfrac{1{,}57}{\\pi} \\approx 0{,}5"},
+            {"chien_thuat": "Cộng mực nước cũ", "cong_thuc": "h = 0{,}5 + 0{,}5 = 1"},
+        ],
+    })
+    kb["canh"] = [
+        _canh(1, "de_bai", "Bể trụ bán kính 1 mét, cao 2 mét, đang có nước cao 0,5 mét. Bơm thêm 1,57 mét khối thì nước cao bao nhiêu?"),
+        _canh(2, "phan_tich", "Thể tích nước bằng pi r bình phương h, với r bằng 1 mét.", ["V = \\pi r^2 h"]),
+        _canh(3, "tinh_toan", "Bơm thêm 1,57 mét khối, mực nước dâng thêm 1,57 chia pi, khoảng 0,5 mét.", ["\\Delta h \\approx 0{,}5"]),
+        _canh(4, "dap_an", "Vậy mực nước trong bể cao 1 mét.", ["h = 1"]),
+        _canh(5, "ket_luan", "Thể tích tỉ lệ thuận với chiều cao cột nước nhé!"),
+    ]
+    kb["khung4tang"] = {
+        "de_ghim": [{"id": "r", "nhan": "r = 1\\text{ m}"}, {"id": "h", "nhan": "h = ?"}],
+        "buoc": [
+            {"canh": 1, "nhan": "Đề bài", "tieu_de": "Bể trụ đang có nước", "the": [{"loai": "chu", "noi_dung": "Nước cao 0,5 m"}]},
+            {"canh": 2, "khi_noi": "Thể tích nước", "nhan": "Phân tích", "tieu_de": "Thể tích khối trụ", "the": [{"loai": "cong_thuc", "dong": ["V = \\pi r^2 h"]}]},
+            {"canh": 3, "khi_noi": "Bơm thêm", "nhan": "Tính toán", "tieu_de": "Mực nước dâng thêm",
+             "the": [{"loai": "cong_thuc", "dong": ["\\Delta h = \\dfrac{1{,}57}{\\pi \\cdot 1^2} \\approx 0{,}5\\text{ m}"]}]},
+            {"canh": 4, "khi_noi": "Vậy mực nước", "nhan": "Đáp án", "tieu_de": "Mực nước mới",
+             "the": [{"loai": "cong_thuc", "dong": ["h = 0{,}5 + 0{,}5 = 1\\text{ m}"], "chot": True}]},
+        ],
+    }
+    phan_tu = [
+        {"loai": "cylinder_tank", "id": "be", "x": 320, "y": 60, "w": 240, "h": 340, "chatLieu": "kinh", "mucNuoc": 0.25,
+         "doiMucNuoc": [{"buoc": 3, "muc": 0.5}], "hienTuBuoc": 1, "nhanManhOBuoc": [1, 4], "hieuUngVao": "pop"},
+        {"loai": "dim_line", "id": "kt_cao", "x": 560, "y": 60, "x2": 560, "y2": 400, "lech": -46, "nhan": "2 m", "hienTuBuoc": 2},
+        {"loai": "dim_line", "id": "kt_r", "x": 440, "y": 60, "x2": 560, "y2": 60, "lech": -26, "nhan": "r = 1 m", "hienTuBuoc": 2},
+        {"loai": "dim_line", "id": "kt_nuoc", "x": 320, "y": 362, "x2": 320, "y2": 230, "lech": -44, "nhan": "h = ?", "hienTuBuoc": 3, "nhanManhOBuoc": [4]},
+        {"loai": "arrow", "id": "bom", "x": 820, "y": 110, "x2": 600, "y2": 190, "nhan": "+1,57 m³", "mau": "cyan", "hienTuBuoc": 3, "anTuBuoc": 4, "hieuUngVao": "draw"},
+        {"loai": "label", "id": "kq", "x": 440, "y": 470, "nhan": "Mực nước cao 1 m", "hienTuBuoc": 4, "nhanManhOBuoc": [4]},
+    ]
+    kb["sanKhauDong"] = {"viewBox": [0, 0, 920, 500], "mo_ta": "Bể trụ kính, mực nước dâng từ 0,5 m lên 1 m khi bơm thêm", "phan_tu": phan_tu}
     return kb
 
 
@@ -188,7 +290,11 @@ def main():
     p_xs, ra_xs = chay_chuanbi("xs_3_hop_mo_2", kb_xs())
     print("2. Bài 2 — TT khoét góc 2 bước")
     p_tt, ra_tt = chay_chuanbi("tt_khoet_goc_2_buoc", kb_tt())
-    for ten, p in (("xs", p_xs), ("tt", p_tt)):
+    print("3. Bài 3 — TT rào vườn ven sông")
+    p_rao, ra_rao = chay_chuanbi("tt_rao_vuon_song", kb_rao())
+    print("4. Bài 4 — TT bể trụ chứa nước")
+    p_be, ra_be = chay_chuanbi("tt_be_tru_muc_nuoc", kb_be())
+    for ten, p in (("xs", p_xs), ("tt", p_tt), ("rao", p_rao), ("be", p_be)):
         ts = p["khung4tang"].get("tuSinh") or {}
         assert ts.get("dacTa", {}).get("phan_tu"), ten + ": props thiếu tuSinh.dacTa (sanKhauDong không đạt cổng?)"
         print("  %s: moc bước %s | outro %s" % (ten, ts["dacTa"]["moc"], (p.get("outro") or {}).get("loai")))
@@ -199,6 +305,8 @@ def main():
         {"props": ra_tt, "frame": khung_giua_buoc(p_tt, 2), "ra": os.path.join(THU_MUC_RA, "tt_b1_khoet_4_goc.png")},
         {"props": ra_tt, "frame": khung_giua_buoc(p_tt, 3), "ra": os.path.join(THU_MUC_RA, "tt_b2_danh_so.png")},
         {"props": ra_tt, "frame": khung_giua_buoc(p_tt, 5), "ra": os.path.join(THU_MUC_RA, "tt_b3_khoet_20_goc.png")},
+        {"props": ra_rao, "frame": khung_giua_buoc(p_rao, 4), "ra": os.path.join(THU_MUC_RA, "tt_rao_vuon_song.png")},
+        {"props": ra_be, "frame": khung_giua_buoc(p_be, 3, lech=0.5), "ra": os.path.join(THU_MUC_RA, "tt_be_tru_muc_nuoc.png")},
         # khung phụ: bước Đáp án của bài 1 (T3 không được trống)
         {"props": ra_xs, "frame": khung_giua_buoc(p_xs, 4), "ra": os.path.join(THU_MUC_RA, "phu", "xs_b4_dap_an_t3.png")},
     ]

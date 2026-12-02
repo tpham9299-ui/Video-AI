@@ -1074,7 +1074,15 @@ def cong_loc_som(kb, khuon_suy=None):
                 if isinstance(nv, str) and re_tho_thuong.search(nv):
                     return "[PREFLIGHT/MA_THO] Lộ mã TeX thô ở so_do_2d.nhan.%s: %s" % (nk, nv[:60])
     # 3) Không thiếu hình Tầng 2 (giữ nguyên Allowlist THUC_TE + sân khấu XAC_SUAT)
-    if thuc_te_ngan(kb):
+    #    v104: bài khóa tuyến SanKhauDong có đặc tả hợp lệ = Tầng 2 đã có hình theo từng bước -> bỏ kiểm sân khấu cũ
+    try:
+        import san_khau_dong as _skd
+        co_skd = _skd.la_bai_khoa_skd(kb) and _skd.co_skd_hop_le(kb)
+    except Exception:   # noqa: BLE001
+        co_skd = False
+    if co_skd:
+        pass
+    elif thuc_te_ngan(kb):
         loi_tt = loi_truoc_tts(kb, "" if khuon_suy is None else khuon_suy)
         if loi_tt:
             return loi_tt

@@ -13,13 +13,13 @@
   {
    "so": 1,
    "loai": "de_bai",
-   "loi_thoai": "Có ba hộp, mỗi hộp một thẻ xanh một thẻ đỏ. Mở hai hộp, khả năng có thẻ xanh là bao nhiêu?",
+   "loi_thoai": "Có 3 hộp, mỗi hộp 1 thẻ xanh 1 thẻ đỏ. Mở 2 hộp, khả năng có thẻ xanh là bao nhiêu?",
    "noi_dung_man_hinh": []
   },
   {
    "so": 2,
    "loai": "phan_tich",
-   "loi_thoai": "Ta mở hai hộp, mỗi hộp rút một thẻ, nên có hai nhân hai bằng bốn kết quả.",
+   "loi_thoai": "Ta mở 2 hộp, mỗi hộp rút 1 thẻ, nên có 2 nhân 2 bằng 4 kết quả.",
    "noi_dung_man_hinh": [
     "n(\\Omega) = 4"
    ]
@@ -27,7 +27,7 @@
   {
    "so": 3,
    "loai": "tinh_toan",
-   "loi_thoai": "Biến cố đối là cả hai thẻ đều đỏ, chỉ có một trường hợp trong bốn.",
+   "loi_thoai": "Biến cố đối là cả 2 thẻ đều đỏ, chỉ có 1 trường hợp trong 4.",
    "noi_dung_man_hinh": [
     "P(\\bar{A}) = 1/4"
    ]
@@ -35,7 +35,7 @@
   {
    "so": 4,
    "loai": "dap_an",
-   "loi_thoai": "Vậy xác suất có ít nhất một thẻ xanh bằng một trừ một phần tư, tức ba phần tư.",
+   "loi_thoai": "Vậy xác suất có ít nhất 1 thẻ xanh bằng 1 trừ 1 phần 4, tức 3 phần 4.",
    "noi_dung_man_hinh": [
     "P(A) = 3/4"
    ]
@@ -43,7 +43,7 @@
   {
    "so": 5,
    "loai": "thu_lai",
-   "loi_thoai": "Thử lại: ba cặp có thẻ xanh trên bốn cặp, đúng ba phần tư.",
+   "loi_thoai": "Thử lại: 3 cặp có thẻ xanh trên 4 cặp, đúng 3 phần 4.",
    "noi_dung_man_hinh": [
     "3/4"
    ]
@@ -80,7 +80,7 @@
    },
    {
     "canh": 2,
-    "khi_noi": "Ta mở hai hộp",
+    "khi_noi": "Ta mở 2 hộp",
     "nhan": "Phân tích",
     "tieu_de": "Mở 2 hộp, rút mỗi hộp 1 thẻ",
     "the": [

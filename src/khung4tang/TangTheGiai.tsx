@@ -176,6 +176,9 @@ function DanhSachThe({b, t, mau, aChung, hoatDong = false, tHet}: {b: BuocGiai; 
   let het = cuoi;
   while (het < b.the.length && het - dau < TOI_DA_THE && tong + 16 + caoThe(b.the[het]) <= CAO_T3) tong += 16 + caoThe(b.the[het++]);
   const cuaSo = b.the.map((th, j) => ({th, j})).slice(dau, het);
+  // v104: huy hiệu số thứ tự CHỈ khi bước có từ 2 thẻ trở lên (đếm thẻ trong bước); bước 1 thẻ -> ẩn số tròn thừa
+  // (trước đây mọi bước 1 thẻ đều hiện "1" kẹt trên đầu thẻ công thức, trông như Bước 1 lặp lại)
+  const coSoThe = b.the.length >= 2;
   return (
     <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 16, padding: `0 ${LE_THE}px`, opacity: aChung}}>
       {cuaSo.map(({th, j}) => {
@@ -196,7 +199,7 @@ function DanhSachThe({b, t, mau, aChung, hoatDong = false, tHet}: {b: BuocGiai; 
               <ThanhTienDo mau={CHOT} p={pBuoc} hoatDong={hoatDong} />
               <VetMoThe t={t} t0={t0} r={20} />
               <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12}}>
-                <span style={{height: 34, padding: '0 14px', borderRadius: 17, background: CHOT, color: '#0E1014', fontFamily: FONT, fontWeight: 900, fontSize: 20, display: 'flex', alignItems: 'center', letterSpacing: 0.6}}>{j + 1} · ĐÁP ÁN</span>
+                <span style={{height: 34, padding: '0 14px', borderRadius: 17, background: CHOT, color: '#0E1014', fontFamily: FONT, fontWeight: 900, fontSize: 20, display: 'flex', alignItems: 'center', letterSpacing: 0.6}}>{coSoThe ? `${j + 1} · ĐÁP ÁN` : 'ĐÁP ÁN'}</span>
                 {th.nhan ? <span style={{color: CHOT, fontFamily: FONT, fontWeight: 800, fontSize: 28}}><ChuTron s={th.nhan} co={28} mau={CHOT} dam={800} /></span> : null}
               </div>
               <KhoaThuongHieu viTri="the" />
@@ -213,10 +216,10 @@ function DanhSachThe({b, t, mau, aChung, hoatDong = false, tHet}: {b: BuocGiai; 
             <VachNhan mau={mau} day={2.5} sang={1} loe={loe} />
             <ThanhTienDo mau={mau} p={pBuoc} hoatDong={hoatDong} />
             <VetMoThe t={t} t0={t0} r={18} />
-            <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12}}>
-              <span style={{width: 34, height: 34, borderRadius: 17, background: `${mau}26`, color: mau, fontFamily: FONT, fontWeight: 900, fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>{j + 1}</span>
+            {coSoThe || th.nhan ? <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12}}>
+              {coSoThe ? <span data-so-the style={{width: 34, height: 34, borderRadius: 17, background: `${mau}26`, color: mau, fontFamily: FONT, fontWeight: 900, fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>{j + 1}</span> : null}
               {th.nhan ? <span style={{color: mau, fontFamily: FONT, fontWeight: 700, fontSize: 26}}><ChuTron s={th.nhan} co={26} mau={mau} dam={700} /></span> : null}
-            </div>
+            </div> : null}
             <KhoaThuongHieu viTri="the" />
             <NoiDung th={th} t0={t0} t={t} mau={mau} coDong={coDongVua(th)} />
           </div>

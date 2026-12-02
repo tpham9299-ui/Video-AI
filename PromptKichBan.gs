@@ -387,16 +387,10 @@ function huongDanKhung4Tang_(r) {
     huongDanKhoManhSvg_(r) +
     huongDanMocCau_(r);
 }
-// Kho 16 mảnh ghép SVG chuẩn Story Math (THUC_TE & XAC_SUAT): ưu tiên lắp ghép sẵn thay vì vẽ tọa độ thô.
+// v104: TT & VD chỉ dùng sân khấu động sanKhauDong (lapSanKhauDong_, SanKhau.gs); gỡ người que / tu_sinh / khuôn 3D.
 function huongDanKhoManhSvg_(r) {
-  var mon = String((r && r.mon) || '').toUpperCase();
-  if (mon === 'HINH_HOC') return '';
-  var nhom = mon === 'XAC_SUAT'
-    ? 'Xác suất: xuc_xac_1_6, dong_xu, la_bai_the_so, hop_bi_mau, nut_cay_xac_suat.'
-    : 'Toán thực tế: be_nuoc_muc_chat_long, xe_di_chuyen, dong_ho_thoi_gian, bieu_do_loi_nhuan, hop_chu_nhat_3d, tui_tien_lai_suat.';
-  return 'KHO 16 MẢNH GHÉP SVG STORY MATH (gọi trực tiếp trong tu_sinh, cú pháp ten(x, y, scale=1.0, nhan="", gia_tri=None, mau=None); ƯU TIÊN lắp ghép các mảnh sẵn thay vì tự tính tọa độ path thô):\n' +
-    '- Người que Story Math (5 biểu cảm): nguoi_que_chi_bang, nguoi_que_gai_dau, nguoi_que_aha, nguoi_que_canh_bao, nguoi_que_hoan_ho.\n' +
-    '- ' + nhom + '\n';
+  if (String((r && r.mon) || '').toUpperCase() === 'HINH_HOC') return '';
+  return 'TẦNG 2: sanKhauDong dựng ở lời gọi riêng. KHÔNG viết tu_sinh, KHÔNG người que, KHÔNG canh_3d_vector; mỗi bước nêu rõ đối tượng thật của đề (số lượng, kích thước, trạng thái).\n';
 }
 // v93: INTRO "3 GIÂY MÓC CÂU" + OUTRO "TÓM TẮT 3 BƯỚC" + ĐỐI CHIẾU HÌNH ↔ ĐỒ THỊ (đều TÙY CHỌN; thiếu thì Auto-fix tự sinh)
 function huongDanMocCau_(r) {

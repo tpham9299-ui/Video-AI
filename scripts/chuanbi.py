@@ -170,10 +170,10 @@ DON_VI_HIEN = [("đề-xi-mét vuông", "dm²"), ("đề xi mét vuông", "dm²"
                ("xăng-ti-mét", "cm"), ("xăng ti mét", "cm"), ("xen-ti-mét", "cm"), ("xen ti mét", "cm"), ("centimet", "cm"), ("xentimét", "cm"),
                ("mét vuông", "m²"), ("mét khối", "m³"), ("ki-lô-mét", "km"), ("ki lô mét", "km"), ("mi-li-mét", "mm"), ("ki-lô-gam", "kg"),
                ("m lập phương", "m³"), ("m bình phương", "m²"), ("mét", "m")]
-DON_VI_SAU_SO = re.compile(r"^(cm|mm|m|km|kg|g|m²|m³|cm²|cm³|mét|độ|phần|lít|giờ|phút|giây|đồng|nghìn|triệu|thẻ|số|pi|lần|người|bạn|viên|quả|cái|%|nhỏ|lớn|bằng|cộng|trừ|nhân|chia|<|>|=)$|^(xăng|xen|ki-lô|mi-li|đề-xi)", re.I)
+DON_VI_SAU_SO = re.compile(r"^(cm|mm|m|km|kg|g|m²|m³|cm²|cm³|mét|độ|phần|lít|giờ|phút|giây|đồng|nghìn|triệu|thẻ|số|pi|lần|người|bạn|viên|quả|cái|%|nhỏ|lớn|bằng|cộng|trừ|nhân|chia|<|>|=|ô|hộp|túi|góc|cặp|hình|bi|tấm|mảnh|cạnh|đỉnh|điểm|bước|trường|kết|lá|nhóm|cột|hàng|lượt|ván|dm|đoạn|phần)$|^(xăng|xen|ki-lô|mi-li|đề-xi)", re.I)
 NOI_CUM_SO = {"phần", "phẩy", "pi", "mét", "xăng-ti-mét", "bằng", "nhỏ", "lớn", "hơn", "trừ", "cộng", "nhân", "chia", "bình", "lập", "phương"}
 KHONG_LA_SO = re.compile(r"^(bằng|=|trừ|cộng|nhân|chia|<|>|≤|≥|hơn|phẩy)$", re.I)
-TU_TOAN_TRUOC = re.compile(r"^(bằng|=|là|phẩy|phần|chia|nhân|cộng|trừ|<|>|hơn|được|còn|tổng|tích|x|r|h|y|n|k)$", re.I)
+TU_TOAN_TRUOC = re.compile(r"^(bằng|=|là|phẩy|phần|chia|nhân|cộng|trừ|<|>|hơn|được|còn|tổng|tích|x|r|h|y|n|k|từ|đến)$", re.I)
 
 
 def _gia_tri_cum_so(ws):
@@ -243,6 +243,8 @@ def so_chu_sang_so(text):
         if cum == ["một"] and sau in ("nửa", "chút", "ít", "cách", "lúc", "bên"):   # giữ nguyên "bằng một nửa"
             v = None
         if len(cum) == 1 and cum[0] in ("nghìn", "ngàn", "trăm", "mươi", "linh", "lẻ"):   # v96: "5 nghìn đồng" không thành "5 1000 đồng"
+            v = None
+        if len(cum) == 1 and re.match(r"\d", sau):   # v104: "từ năm 2020" giữ chữ "năm" (không thành "từ 5 2020")
             v = None
         doi = chuoi_le is not None or (v is not None and (khong_so or len(cum) >= 2 or DON_VI_SAU_SO.match(sau) or TU_TOAN_TRUOC.match(truoc) or cum[0] == "zero"))
         if not doi:
@@ -2429,9 +2431,18 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
         import tu_sinh_svg
         # v103: sanKhauDong (đặc tả minh họa khớp đề, đã qua cổng kiểm định) ƯU TIÊN trên mọi hình mẫu cứng / sân khấu chung
         ts, ghi_ts = None, ""
+        import san_khau_dong
+        khoa_skd = san_khau_dong.la_bai_khoa_skd(kb)   # v104: bài TT / VD mới -> CHỈ SanKhauDong.tsx (kể cả tự cứu 0-API)
         if v96_k4.thuc_te_ngan(kb) or str(kb.get("mon") or "").upper() in ("THUC_TE", "XAC_SUAT"):
-            import san_khau_dong
             ts, ghi_skd = san_khau_dong.gan_san_khau_dong(kb, buoc, t_het_de, tong)
+            if not ts and khoa_skd:
+                import du_phong_t2
+                kq_skd = du_phong_t2.cuu_kb_skd(kb)
+                if kq_skd.get("ok"):
+                    ts, ghi_skd = san_khau_dong.gan_san_khau_dong(kb, buoc, t_het_de, tong)
+                    if ts:
+                        ts["tuCuuT2"] = True
+                        print("tu_cuu_t2: true | v104 khóa tuyến SanKhauDong: tự cứu 0-API (%s, %d phần tử)" % (kq_skd.get("manh"), kq_skd.get("so_lop", 0)))
             if ts:
                 dong = None
                 print("v103 sanKhauDong: %d ảnh SVG theo bước (mốc %s s)" % (len(ts["lop"]), ", ".join("%.1f" % l["t"] for l in ts["lop"])))
@@ -2456,7 +2467,7 @@ def khung_4_tang(kb, canh_props, fps, tong_toi_da=None, khong_gian=False):
         # Lớp 3 chốt cuối (0 tốn API): nếu Tầng 2 rỗng/đứng im/lỗi hộp cát trên bài THUC_TE / XAC_SUAT -> tự cứu bằng scripts/du_phong_t2.py
         sk_dung_im = bool(out.get("sanKhau")) and len((out.get("sanKhau") or {}).get("pha") or []) < 2
         can_tu_cuu = (not ts and not out.get("sanKhau") and not out.get("canh3dv")) or bool(hong) or sk_dung_im
-        if can_tu_cuu and (v96_k4.thuc_te_ngan(kb) or str(kb.get("mon") or "").upper() == "XAC_SUAT"):
+        if can_tu_cuu and not khoa_skd and (v96_k4.thuc_te_ngan(kb) or str(kb.get("mon") or "").upper() == "XAC_SUAT"):
             try:
                 import du_phong_t2
                 kq_cuu = du_phong_t2.cuu_kb_t2(kb)
@@ -3808,6 +3819,17 @@ def main():
             print("⚠ v102.7 khớp hình–đề còn:", ", ".join(_kq_khop["xung_dot"]))
     except Exception as _e_khop:   # noqa: BLE001
         print("⚠ v102.7 khớp hình–đề lỗi:", str(_e_khop)[:160])
+    # v104 KHÓA 1 TUYẾN SanKhauDong: bài TT / VD mới thiếu / hỏng đặc tả sanKhauDong -> tự cứu 0-API NGAY tại đây (trước TTS, đủ >= 3 bước),
+    # tuyệt đối không rơi về người que kho_manh_svg / tu_sinh_svg / SanKhau2D / 3d-vector.
+    try:
+        import san_khau_dong as _skd_pf
+        if _skd_pf.la_bai_khoa_skd(kb) and not _skd_pf.co_skd_hop_le(kb):
+            import du_phong_t2
+            _kq_skd = du_phong_t2.cuu_kb_skd(kb)
+            print("tu_cuu_t2: true | v104 khóa tuyến SanKhauDong (Pre-flight): %s" % (
+                "%s, %d phần tử, 0 API" % (_kq_skd.get("manh"), _kq_skd.get("so_lop", 0)) if _kq_skd.get("ok") else "LỖI " + str(_kq_skd.get("loi"))[:120]))
+    except Exception as _e_skd:   # noqa: BLE001
+        print("⚠ v104 khóa tuyến SanKhauDong lỗi:", str(_e_skd)[:160])
     # Cổng lọc sớm (Pre-flight Gate) trước TTS / bundle / render — chỉ áp dụng Khung4Tang ngắn (THUC_TE / XAC_SUAT),
     # tự bỏ qua HINH_PHANG, HINH_KHONG_GIAN và video -10P.
     khuon_goi_y = (suy_khuon(kb) or {}).get("khuon") or ""

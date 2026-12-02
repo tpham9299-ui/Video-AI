@@ -37,7 +37,19 @@ VIEW_W, VIEW_H = 920.0, 500.0
 DICH_W, DICH_H = 800.0, 540.0
 TY_LE = DICH_W / VIEW_W
 LECH_Y = (DICH_H - VIEW_H * TY_LE) / 2.0
-LOAI = ("rect", "circle", "polygon", "line", "path", "arrow", "grid", "box_item", "tree_node", "label")
+LOAI_CO_BAN = ("rect", "circle", "polygon", "line", "path", "arrow", "grid", "box_item", "tree_node", "label")
+# v104: 6 mô hình thực tế Tactile 2.5D (đồng bộ SanKhau.gs SKD_.LOAI, schema/kich_ban_bp2.json, SanKhauDong.tsx)
+LOAI_MO_HINH = ("land_fence", "cylinder_tank", "arch_bridge", "route_motion", "chart_25d", "dim_line")
+LOAI = LOAI_CO_BAN + LOAI_MO_HINH
+CANH_RAO = ("tren", "duoi", "trai", "phai")
+KIEU_VOM = ("parabol", "cau_treo", "dia_hinh")
+PHUONG_TIEN = ("xe", "tau", "flycam", "diem")
+KIEU_BIEU_DO = ("cot", "duong")
+SONG_DAY = 46.0         # bề rộng dải sông của land_fence (nằm NGOÀI mảnh đất, tính vào hộp bao)
+TOI_DA_COT = 12
+RE_XE_CO_DE = re.compile(r"ô\s*tô|ôtô|xe hơi|xe máy|xe đạp|xe buýt|xe khách|xe tải|lái xe|chiếc xe|đoàn tàu|tàu hỏa|tàu điện|giao thông|km/h", re.I)
+RE_TAI_CHINH_DE = re.compile(r"lãi suất|lãi kép|lãi đơn|gửi tiết kiệm|tiết kiệm|ngân hàng|lợi nhuận|doanh thu|tiền vốn|tiền lãi|trả góp|khoản vay", re.I)
+RE_HOP_DE = re.compile(r"hộp|thùng|kiện hàng|hình hộp|khối hộp", re.I)
 TRANG_THAI = ("dong", "mo", "bi_loai", "chon")
 HIEU_UNG = ("fade", "pop", "slide_out", "draw")
 TOI_DA_NHAN = 24
@@ -182,7 +194,61 @@ def _hop(p):
             return None
         rw = _rong_chu(nhan)
         return (x - rw / 2.0, y - CO_CHU, x + rw / 2.0, y + 6)
+    if loai == "land_fence":
+        pts = _diem(p)
+        if len(pts) >= 3:
+            xs, ys = zip(*pts)
+            h0 = [min(xs), min(ys), max(xs), max(ys)]
+        elif None in (x, y, w, h) or w <= 0 or h <= 0:
+            return None
+        else:
+            h0 = [x, y, x + w, y + h]
+        song = str(p.get("boSong") or "")
+        if song == "tren":
+            h0[1] -= SONG_DAY
+        elif song == "duoi":
+            h0[3] += SONG_DAY
+        elif song == "trai":
+            h0[0] -= SONG_DAY
+        elif song == "phai":
+            h0[2] += SONG_DAY
+        return tuple(h0)
+    if loai in ("cylinder_tank", "arch_bridge", "chart_25d"):
+        if None in (x, y, w, h) or w <= 0 or h <= 0:
+            return None
+        if loai == "chart_25d" and not _gia_tri(p):
+            return None
+        return (x, y, x + w, y + h)
+    if loai == "route_motion":
+        pts = _diem(p)
+        if len(pts) < 2:
+            return None
+        xs, ys = zip(*pts)
+        return (min(xs) - 14, min(ys) - 14, max(xs) + 14, max(ys) + 14)
+    if loai == "dim_line":
+        x2, y2 = _so(p.get("x2")), _so(p.get("y2"))
+        if None in (x, y, x2, y2) or (x == x2 and y == y2):
+            return None
+        dx, dy = _lech_vuong(p)
+        xs, ys = (x, x2, x + dx, x2 + dx), (y, y2, y + dy, y2 + dy)
+        return (min(xs), min(ys), max(xs), max(ys))
     return None
+
+
+def _gia_tri(p):
+    v = p.get("giaTri")
+    if not isinstance(v, list):
+        return []
+    ra = [_so(x) for x in v[:TOI_DA_COT]]
+    return [x for x in ra if x is not None and x >= 0]
+
+
+def _lech_vuong(p):
+    """dim_line: độ lệch vuông góc (lech, mặc định 0) -> (dx, dy) theo pháp tuyến trái của đoạn."""
+    x, y, x2, y2 = (_so(p.get(k)) or 0.0 for k in ("x", "y", "x2", "y2"))
+    lech = _so(p.get("lech")) or 0.0
+    L = math.hypot(x2 - x, y2 - y) or 1.0
+    return (-(y2 - y) / L * lech, (x2 - x) / L * lech)
 
 
 def _la_hop_chu(p):
@@ -191,8 +257,12 @@ def _la_hop_chu(p):
 
 def _trong_so_truc_quan(p):
     loai = p.get("loai")
-    if loai == "label" or _la_hop_chu(p):
+    if loai in ("label", "dim_line") or _la_hop_chu(p):
         return 0
+    if loai in ("land_fence", "cylinder_tank", "arch_bridge", "route_motion"):
+        return 4   # mô hình vật thể ghép (cỏ + rào + sông | thân + đáy + mực nước | vòm + trụ + nền | tuyến + mốc + phương tiện)
+    if loai == "chart_25d":
+        return min(4, len(_gia_tri(p))) if str(p.get("kieuBieuDo") or "cot") == "cot" else 4
     if loai == "grid":
         hang, cot = _so(p.get("hang")) or 0, _so(p.get("cot")) or 0
         return int(min(4, max(0, hang) * max(0, cot)))
@@ -231,14 +301,45 @@ def doc_san_khau_dong(kb):
     return None
 
 
+def de_bai_kb(kb):
+    """Văn bản đề (đề bài + chủ đề + cần tìm) cho luật xe cộ / tài chính của cổng kiểm định."""
+    kb = kb if isinstance(kb, dict) else {}
+    return " ".join(str(kb.get(k) or "") for k in ("de_bai", "chu_de", "can_tim", "tieu_de")).strip()
+
+
+def la_bai_khoa_skd(kb):
+    """v104 KHÓA 1 TUYẾN: bài ngắn THUC_TE / XAC_SUAT mới (BP2 gắn `tuyen_t2 = "san_khau_dong"` hoặc đã có đặc tả sanKhauDong)
+    -> Tầng 2 CHỈ dựng bằng SanKhauDong.tsx (kể cả tự cứu 0-API). Kịch bản lưu trữ cũ không có cờ giữ đường cũ (tương thích CI).
+    Tắt toàn cục: env SAN_KHAU_DONG=TAT. Ép bật cho mọi bài TT/VD: env KHOA_SAN_KHAU_DONG=BAT."""
+    if not isinstance(kb, dict):
+        return False
+    if str(os.environ.get("SAN_KHAU_DONG") or "").upper() in ("TAT", "OFF", "0", "FALSE"):
+        return False
+    mon = str(kb.get("mon") or "").upper()
+    kid = str(kb.get("id") or "")
+    if mon not in ("THUC_TE", "XAC_SUAT") and not re.match(r"^(T[TI]|VD)\d", kid):
+        return False
+    if kb.get("kieu_video") == "DAI_10_PHUT" or kb.get("luong") == "hinh_hoc_thuan" or kb.get("hinh_phang_chuan") \
+            or kb.get("hinh_khong_gian") or re.search(r"-10P$", kid, re.I):
+        return False
+    return (str(kb.get("tuyen_t2") or "") == "san_khau_dong" or doc_san_khau_dong(kb) is not None
+            or str(os.environ.get("KHOA_SAN_KHAU_DONG") or "").upper() in ("BAT", "ON", "1", "TRUE"))
+
+
+def co_skd_hop_le(kb):
+    sk = doc_san_khau_dong(kb)
+    return bool(sk) and not kiem_san_khau_dong(sk, so_buoc_kb(kb) or None, de_bai_kb(kb))
+
+
 def so_buoc_kb(kb):
     k4 = (kb or {}).get("khung4tang") if isinstance((kb or {}).get("khung4tang"), dict) else {}
     return len([b for b in (k4.get("buoc") or []) if isinstance(b, dict)])
 
 
 # ------------------------------------------------------------------ cổng kiểm định
-def kiem_san_khau_dong(sk, so_buoc=None):
-    """Danh sách lỗi (chuỗi "MÃ: chi tiết"); rỗng = đạt. Cùng luật với SanKhau.gs kiemSanKhauDong_."""
+def kiem_san_khau_dong(sk, so_buoc=None, de=None):
+    """Danh sách lỗi (chuỗi "MÃ: chi tiết"); rỗng = đạt. Cùng luật với SanKhau.gs kiemSanKhauDong_.
+    `de` (tùy chọn): văn bản đề -> khóa luật xe (SKD_XE_NGOAI_DE) và cấm khối hộp cho đề tài chính (SKD_HOP_TAI_CHINH)."""
     if not isinstance(sk, dict) or not isinstance(sk.get("phan_tu"), list) or not sk["phan_tu"]:
         return ["SKD_RONG: thiếu sanKhauDong.phan_tu"]
     ds = [p for p in sk["phan_tu"] if isinstance(p, dict)]
@@ -266,7 +367,11 @@ def kiem_san_khau_dong(sk, so_buoc=None):
             continue
         if hop[0] < 0 or hop[1] < 0 or hop[2] > VIEW_W or hop[3] > VIEW_H:
             loi.append("SKD_TRAN_KHUNG: %s (%s) ra ngoài khung 0..920 × 0..500 (%.0f,%.0f → %.0f,%.0f)" % ((ten, loai) + tuple(hop)))
-        for k in ("nhan", "xac_suat"):
+        if de is not None and loai == "route_motion" and str(p.get("loaiPhuongTien") or "diem") == "xe" and not RE_XE_CO_DE.search(str(de)):
+            loi.append("SKD_XE_NGOAI_DE: %s vẽ xe nhưng đề không có xe cộ — dùng loaiPhuongTien tau | flycam | diem" % ten)
+        if de is not None and loai == "box_item" and RE_TAI_CHINH_DE.search(str(de)) and not RE_HOP_DE.search(str(de)):
+            loi.append("SKD_HOP_TAI_CHINH: %s là khối hộp trong bài tài chính / tiền bạc — dùng chart_25d" % ten)
+        for k in ("nhan", "xac_suat", "donVi"):
             s = _nfc(p.get(k))
             if len(s) > TOI_DA_NHAN:
                 loi.append("SKD_NHAN_DAI: %s.%s dài %d > %d ký tự ('%s…')" % (ten, k, len(s), TOI_DA_NHAN, s[:20]))
@@ -283,6 +388,10 @@ def kiem_san_khau_dong(sk, so_buoc=None):
         for d in p.get("doiTrangThai") or []:
             if isinstance(d, dict) and str(d.get("trang_thai")) in TRANG_THAI:
                 buoc_doi.update(_ds_buoc(d.get("buoc")))
+        for k_doi in ("doiMucNuoc", "doiViTri"):   # v104: mực nước / vị trí phương tiện đổi theo bước
+            for d in p.get(k_doi) or []:
+                if isinstance(d, dict):
+                    buoc_doi.update(b for b in _ds_buoc(d.get("buoc")) if b > 1)
         if so_buoc:
             moc = [ht] + _ds_buoc(p.get("nhanManhOBuoc")) + _ds_buoc(p.get("gachBoOBuoc"))
             if max(moc) > so_buoc:
@@ -490,9 +599,114 @@ def _ve(p, s, ds_id):
                 ra.append(_chu(x + NUT_CAY_R + 8, y + CO_CHU * 0.35, nhan, neo="start"))
     elif loai == "label":
         ra.append(_chu(x, y, nhan, mau=MAU["ket"] if sang else (MAU["sai"] if gach else _mau_pt(p, "chu"))))
+    elif loai in LOAI_MO_HINH:
+        ra += _ve_mo_hinh(p, s, net, day, mo, nhan)
     if not ra:
         return ""
     return '<g data-skd="%s"%s>%s</g>' % (escape(str(p.get("id") or loai))[:24], op, "".join(ra))
+
+
+def _gia_tri_theo_buoc(p, khoa, truong, s, md):
+    """doiMucNuoc / doiViTri: giá trị hiệu lực ở bước s (bản tĩnh của spring trong SanKhauDong.tsx)."""
+    v = md
+    for d in sorted([d for d in p.get(khoa) or [] if isinstance(d, dict)], key=lambda d: _so(d.get("buoc")) or 0):
+        b, g = _so(d.get("buoc")), _so(d.get(truong))
+        if b is not None and g is not None and b <= s:
+            v = g
+    return max(0.0, min(1.0, v))
+
+
+def _diem_tren_tuyen(pts, u):
+    """Điểm ở tỉ lệ u (0..1) theo chiều dài polyline."""
+    dai = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])]
+    tong = sum(dai) or 1.0
+    con = max(0.0, min(1.0, u)) * tong
+    for (a, b), l in zip(zip(pts, pts[1:]), dai):
+        if con <= l or l == 0:
+            k = con / l if l else 0.0
+            return (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
+        con -= l
+    return pts[-1]
+
+
+def _ve_mo_hinh(p, s, net, day, mo, nhan):
+    """Bản SVG tĩnh (dự phòng / kiểm DOM) của 6 mô hình thực tế v104 — bản dựng động đầy đủ ở SanKhauDong.tsx."""
+    loai = p["loai"]
+    x, y, w, h = (_so(p.get(k)) for k in ("x", "y", "w", "h"))
+    ra = []
+    if loai == "land_fence":
+        pts = _diem(p) or [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+        h0 = _hop(p)
+        song = str(p.get("boSong") or "")
+        if song in CANH_RAO:
+            bx, by, bw, bh = {"tren": (x, y - SONG_DAY, w, SONG_DAY), "duoi": (x, y + h, w, SONG_DAY),
+                              "trai": (x - SONG_DAY, y, SONG_DAY, h), "phai": (x + w, y, SONG_DAY, h)}[song] if None not in (x, y, w, h) else (h0[0], h0[1], h0[2] - h0[0], SONG_DAY)
+            ra.append('<rect x="%s" y="%s" width="%s" height="%s" fill="#3BA7E0" fill-opacity="0.55"/>' % (_X(bx), _Y(by), _L(bw), _L(bh)))
+        ra.append('<polygon points="%s" fill="#3FBF7F" fill-opacity="0.55" stroke="%s" stroke-width="%s"/>'
+                  % (" ".join("%s,%s" % (_X(a), _Y(b)) for a, b in pts), net, day))
+        if None not in (x, y, w, h):
+            canh = {"tren": (x, y, x + w, y), "duoi": (x, y + h, x + w, y + h), "trai": (x, y, x, y + h), "phai": (x + w, y, x + w, y + h)}
+            for c in p.get("canhRao") or []:
+                if c in canh:
+                    a, b, c2, d2 = canh[c]
+                    ra.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#C98B4E" stroke-width="6" stroke-dasharray="4 10" stroke-linecap="round"/>'
+                              % (_X(a), _Y(b), _X(c2), _Y(d2)))
+        if nhan:
+            ra.append(_chu((h0[0] + h0[2]) / 2, (h0[1] + h0[3]) / 2 + CO_CHU * 0.35, nhan))
+    elif loai == "cylinder_tank":
+        ry = min(h * 0.18, w * 0.16)
+        muc = _gia_tri_theo_buoc(p, "doiMucNuoc", "muc", s, _so(p.get("mucNuoc")) or 0.0)
+        ra.append('<rect x="%s" y="%s" width="%s" height="%s" fill="%s" fill-opacity="%s" stroke="%s" stroke-width="%s"/>'
+                  % (_X(x), _Y(y + ry), _L(w), _L(h - 2 * ry), net, mo, net, day))
+        if muc > 0:
+            yn = y + ry + (h - 2 * ry) * (1 - muc)
+            ra.append('<rect x="%s" y="%s" width="%s" height="%s" fill="#3BA7E0" fill-opacity="0.6"/>' % (_X(x), _Y(yn), _L(w), _L(y + h - ry - yn)))
+        for cy in (y + ry, y + h - ry):
+            ra.append('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="none" stroke="%s" stroke-width="%s"/>' % (_X(x + w / 2), _Y(cy), _L(w / 2), _L(ry), net, day))
+        if nhan:
+            ra.append(_chu(x + w / 2, y + h / 2 + CO_CHU * 0.35, nhan))
+    elif loai == "arch_bridge":
+        d = "M %s %s Q %s %s %s %s" % (_X(x), _Y(y + h), _X(x + w / 2), _Y(y - h), _X(x + w), _Y(y + h))
+        ra.append('<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round"/>' % (d, net, max(day, 8)))
+        ra.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="4"/>' % (_X(x), _Y(y + h), _X(x + w), _Y(y + h), MAU["cu"]))
+        if p.get("trucDoiXung"):
+            ra.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="3" stroke-dasharray="8 8"/>' % (_X(x + w / 2), _Y(y), _X(x + w / 2), _Y(y + h), MAU["chu_mo"] if "chu_mo" in MAU else MAU["chu"]))
+        if nhan:
+            ra.append(_chu(x + w / 2, y - 10 if y > CO_CHU + 10 else y + h + CO_CHU, nhan))
+    elif loai == "route_motion":
+        pts = _diem(p)
+        ra.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"/>'
+                  % (" ".join("%s,%s" % (_X(a), _Y(b)) for a, b in pts), "#3BA7E0" if p.get("loaiPhuongTien") == "tau" else MAU["cu"], 14))
+        for k, nm in enumerate((p.get("nhanMoc") or [])[:len(pts)]):
+            a, b = pts[k]
+            ra.append('<circle cx="%s" cy="%s" r="%s" fill="%s"/>' % (_X(a), _Y(b), _L(9), MAU["ket"]))
+            ra.append(_chu(a, b - 18, str(nm)[:6]))
+        u = _gia_tri_theo_buoc(p, "doiViTri", "vi_tri", s, 0.0)
+        vx, vy = _diem_tren_tuyen(pts, u)
+        ra.append('<circle cx="%s" cy="%s" r="%s" fill="%s" stroke="%s" stroke-width="3"/>' % (_X(vx), _Y(vy), _L(13), net, MAU["nen"]))
+    elif loai == "chart_25d":
+        gt = _gia_tri(p)
+        mx = max(gt) or 1.0
+        if str(p.get("kieuBieuDo") or "cot") == "cot":
+            n = len(gt)
+            bw = w / (n * 1.6 + 0.6)
+            for k, v in enumerate(gt):
+                hc = (h - 30) * v / mx
+                bx = x + bw * 0.6 + k * bw * 1.6
+                ra.append('<rect x="%s" y="%s" width="%s" height="%s" fill="%s" fill-opacity="0.7"/>' % (_X(bx), _Y(y + h - 30 - hc), _L(bw), _L(hc), net))
+        else:
+            n = len(gt)
+            pts = [(x + w * k / max(1, n - 1), y + h - 30 - (h - 40) * v / mx) for k, v in enumerate(gt)]
+            ra.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="5" stroke-linejoin="round"/>' % (" ".join("%s,%s" % (_X(a), _Y(b)) for a, b in pts), net))
+        ra.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="3"/>' % (_X(x), _Y(y + h - 30), _X(x + w), _Y(y + h - 30), MAU["cu"]))
+    elif loai == "dim_line":
+        x2, y2 = _so(p.get("x2")), _so(p.get("y2"))
+        dx, dy = _lech_vuong(p)
+        a, b, c2, d2 = x + dx, y + dy, x2 + dx, y2 + dy
+        ra.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="2.5"/>' % (_X(a), _Y(b), _X(c2), _Y(d2), MAU["chu"]))
+        if nhan:
+            ra.append(_chu((a + c2) / 2, (b + d2) / 2 - 8, nhan, co=CO_CHU * 0.9))
+    return ra
 
 
 def _doi_path(d):
@@ -552,7 +766,7 @@ def gan_san_khau_dong(kb, buoc, t_het_de, tong):
     if not sk or not buoc:
         return None, ""
     n = len(buoc)
-    loi = kiem_san_khau_dong(sk, n)
+    loi = kiem_san_khau_dong(sk, n, de_bai_kb(kb))
     if loi:
         return None, "sanKhauDong không đạt: " + "; ".join(x.split(":")[0] for x in loi[:6])
     try:
@@ -589,6 +803,6 @@ if __name__ == "__main__":
     with open(sys.argv[1], encoding="utf8") as f:
         _kb = json.load(f)
     _sk = doc_san_khau_dong(_kb)
-    _loi = kiem_san_khau_dong(_sk, so_buoc_kb(_kb) or None)
+    _loi = kiem_san_khau_dong(_sk, so_buoc_kb(_kb) or None, de_bai_kb(_kb))
     print(json.dumps({"dat": not _loi, "loi": _loi}, ensure_ascii=False, indent=1))
     sys.exit(0 if not _loi else 3)

@@ -27,7 +27,7 @@ var TU_VAT_THUC_ = [
   [/kim tự tháp/, ['kim_tu_thap'], 'kim tự tháp'], [/tháp truyền hình|tháp phát sóng|tháp ăng|tháp thép|tháp eiffel|tháp sắt/, ['thap'], 'tháp thép / tháp truyền hình'],
   [/cột cờ/, ['cot_co'], 'cột cờ'], [/ngân hàng|gửi tiết kiệm|gửi tiền|sổ tiết kiệm/, ['ngan_hang', 'tien', 'heo_dat'], 'ngân hàng / tiền gửi'],
   [/tòa nhà|toà nhà|chung cư|cao ốc|nhà cao tầng/, ['toa_nha'], 'tòa nhà'], [/ngôi nhà|căn nhà|mái nhà/, ['nha', 'toa_nha'], 'ngôi nhà'],
-  [/trường học|sân trường/, ['truong_hoc', 'cot_co'], 'trường học'], [/cây|cái cây|cây cao|bóng cây/, ['cay', 'cay_thong'], 'cái cây'],
+  [/trường học|sân trường/, ['truong_hoc', 'cot_co'], 'trường học'], [/\bcây\b|cái cây|cây cao|bóng cây/, ['cay', 'cay_thong'], 'cái cây'],
   [/hải đăng/, ['hai_dang'], 'ngọn hải đăng'], [/tháp nước|bồn nước trên cao/, ['thap_nuoc'], 'tháp nước'], [/cột điện/, ['cot_dien'], 'cột điện'],
   [/đèn đường|cột đèn/, ['den_duong'], 'cột đèn'], [/ngọn núi|quả đồi|đỉnh núi/, ['nui'], 'ngọn núi'], [/mặt trời|bóng (của|dài|đổ)/, ['mat_troi'], 'mặt trời / bóng nắng'],
   [/ô tô|xe hơi|ôtô/, ['xe_hoi'], 'ô tô'], [/thuyền|ca nô|tàu thủy|con tàu/, ['thuyen'], 'thuyền'], [/máy bay/, ['may_bay'], 'máy bay'],

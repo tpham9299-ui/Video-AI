@@ -924,14 +924,177 @@ def tao_tu_sinh_du_phong(kb, kiem_tra=True):
     }
 
 
-def cuu_kb_t2(kb):
-    """Gắn sân khấu dự phòng tất định trực tiếp vào kịch bản `kb`, xóa lỗi thiếu hình / đứng im Tầng 2."""
-    if not isinstance(kb, dict):
-        return {"ok": False, "loi": "kb không hợp lệ"}
-    k4 = kb.get("khung4tang")
-    if not isinstance(k4, dict):
-        k4 = {}
-        kb["khung4tang"] = k4
+# ====================================================================================================================
+# v104 — TỰ CỨU 0-API CHUẨN `sanKhauDong` (bài TT / VD mới khóa 1 tuyến SanKhauDong.tsx, KHÔNG người que, KHÔNG widget cũ).
+# Bản đôi JS: SanKhau.gs tuCuuSanKhauDong_ (CÙNG regex, CÙNG tọa độ nguyên -> test so khớp test_skd_hop_nhat_gs.cjs).
+# ====================================================================================================================
+SKD_RE = {
+    "vuon": r"mảnh vườn|khu vườn|vườn rau|vườn hoa|mảnh đất|thửa ruộng|khu đất|hàng rào|rào lưới|lưới rào|làm rào|bờ rào|chuồng|sân chơi|bãi cỏ",
+    "song": r"bờ sông|ven sông|giáp sông|dọc sông|con sông|bờ kênh|bức tường|bờ tường|sát tường",
+    "tru": r"hình trụ|trụ tròn|ống trụ|bồn|bể nước|bể chứa|bể bơi|thùng nước|thùng phuy|lon |lon,|lon\.|cái lon|vỏ lon|cốc|ly nước|téc nước|bình nước|bồn chứa|mực nước",
+    "kim_loai": r"lon |lon,|lon\.|cái lon|vỏ lon|nhôm|sắt|tôn|kim loại|thép",
+    "vom": r"cầu vòm|cổng vòm|mái vòm|cổng parabol|vòm|cầu treo|nhịp cầu|parabol|cây cầu|đồi|ngọn núi|địa hình",
+    "cau_treo": r"cầu treo|dây cáp",
+    "dia_hinh": r"đồi|ngọn núi|địa hình|mặt cắt",
+    "di_chuyen": r"km/h|m/s|vận tốc|tốc độ|quãng đường|xuất phát|khởi hành|gặp nhau|đuổi kịp|chuyển động|ô\s*tô|xe |xe,|tàu|thuyền|ca nô|sà lan|flycam|drone|máy bay",
+    "tau": r"tàu thủy|thuyền|ca nô|sà lan|xuôi dòng|ngược dòng|dòng nước|bến",
+    "flycam": r"flycam|drone|máy bay không người lái",
+    "luoi": r"lưới ô|ô vuông|bàn cờ|khoét|cắt góc|cắt bỏ|tấm bìa|chia thành \d+ (?:ô|hình vuông|phần bằng nhau)|lát gạch|viên gạch",
+    "khoet": r"khoét|cắt góc|cắt bỏ|bỏ đi \d+ góc|4 góc|bốn góc",
+    "tai_chinh": r"lãi suất|lãi kép|lãi đơn|gửi tiết kiệm|tiết kiệm|ngân hàng|lợi nhuận|doanh thu|tiền vốn|trả góp|khoản vay|tăng trưởng|dân số|tiền lương|mỗi năm tăng|mỗi tháng tăng",
+    "toi_uu": r"lớn nhất|nhỏ nhất|tối đa|tối thiểu|cực đại|cực tiểu|tối ưu",
+    "lai": r"lãi suất|lãi kép|lãi đơn|gửi tiết kiệm|ngân hàng|trả góp|khoản vay",
+    "thang": r"tháng",
+    "nho_nhat": r"nhỏ nhất|tối thiểu|ít nhất|cực tiểu|tiết kiệm nhất|rẻ nhất",
+    "hop": r"hộp|túi|thùng|bình|giỏ|chiếc hộp",
+    "tui": r"túi",
+    "the": r"thẻ|lá bài|tấm thẻ",
+}
+SKD_CHU_SO = {"hai": 2, "ba": 3, "bốn": 4, "tư": 4, "năm": 5, "sáu": 6, "bảy": 7, "tám": 8, "chín": 9, "mười": 10}
+SKD_MAU_DE = (("đỏ", "do"), ("xanh", "xanh"), ("vàng", "vang"), ("trắng", "trang"), ("đen", "den"))
+
+
+def _skd_co(van, khoa):
+    return re.search(SKD_RE[khoa], van, re.I) is not None
+
+
+def _skd_so_hop(van):
+    m = re.search(r"(\d+|hai|ba|bốn|năm|sáu)\s*(?:chiếc\s*|cái\s*)?(?:hộp|túi|thùng|bình|giỏ)", van, re.I)
+    if not m:
+        return 3
+    v = m.group(1).lower()
+    n = int(v) if v.isdigit() else SKD_CHU_SO.get(v, 3)
+    return max(2, min(4, n))
+
+
+def _skd_mau(van):
+    ra = []
+    low = van.lower()
+    for chu, mau in SKD_MAU_DE:
+        if chu in low and mau not in ra:
+            ra.append(mau)
+    return (ra + ["do", "xanh"])[:2] if len(ra) < 2 else ra[:2]
+
+
+def _skd_canh(van):
+    m = re.search(r"cạnh\s*(?:bằng\s*|là\s*|dài\s*)?(\d+(?:[.,]\d+)?)\s*(cm|dm|mm|m)(?![a-zà-ỹ²])", van, re.I)
+    return ("%s %s" % (m.group(1).replace(".", ","), m.group(2))) if m else "a"
+
+
+def _skd_so_o(van):
+    m = re.search(r"(\d+)\s*(?:ô|hình vuông|phần bằng nhau)", van, re.I)
+    n = int(m.group(1)) if m else 9
+    k = int(round(math.sqrt(n))) if n in (4, 9, 16, 25) else 3
+    return k
+
+
+def chon_dang_skd(kb):
+    """Dạng mô hình 0-API theo đề: land_fence | cylinder_tank | arch_bridge | route_motion | grid | box_item | chart_cot | chart_duong."""
+    van = " ".join(str((kb or {}).get(k) or "") for k in ("de_bai", "chu_de", "can_tim", "tieu_de")) + " "
+    mon = str((kb or {}).get("mon") or "").upper()
+    if mon == "XAC_SUAT" or re.match(r"^VD", str((kb or {}).get("id") or "")):
+        return "grid" if _skd_co(van, "luoi") else "box_item"
+    if _skd_co(van, "vuon"):
+        return "land_fence"
+    if _skd_co(van, "tru"):
+        return "cylinder_tank"
+    if _skd_co(van, "luoi"):
+        return "grid"
+    if _skd_co(van, "di_chuyen"):
+        return "route_motion"
+    if _skd_co(van, "vom"):
+        return "arch_bridge"
+    if _skd_co(van, "tai_chinh") and (_skd_co(van, "lai") or not _skd_co(van, "toi_uu")):
+        return "chart_cot"
+    return "chart_duong"
+
+
+def dung_san_khau_dong_du_phong(kb):
+    """Đặc tả sanKhauDong tất định (0 API) khớp dạng đề; số liệu trên hình chỉ lấy từ ĐỀ (không lộ đáp số)."""
+    van = " ".join(str((kb or {}).get(k) or "") for k in ("de_bai", "chu_de", "can_tim", "tieu_de")) + " "
+    k4 = (kb or {}).get("khung4tang") if isinstance((kb or {}).get("khung4tang"), dict) else {}
+    n = max(3, len([b for b in (k4.get("buoc") or []) if isinstance(b, dict)]))
+    s3, sL = 3, n
+    dang = chon_dang_skd(kb)
+    pt = []
+    if dang == "land_fence":
+        song = "tren" if _skd_co(van, "song") else "khong"
+        pt.append({"loai": "land_fence", "id": "vuon", "x": 250, "y": 130, "w": 420, "h": 220,
+                   "canhRao": ["trai", "duoi", "phai"] if song == "tren" else ["tren", "trai", "duoi", "phai"], "boSong": song,
+                   "hienTuBuoc": 1, "nhanManhOBuoc": [1, s3], "hieuUngVao": "draw"})
+        pt.append({"loai": "dim_line", "id": "kt_y", "x": 250, "y": 350, "x2": 670, "y2": 350, "lech": 36, "nhan": "y", "hienTuBuoc": 2})
+        pt.append({"loai": "dim_line", "id": "kt_x", "x": 250, "y": 130, "x2": 250, "y2": 350, "lech": 40, "nhan": "x", "hienTuBuoc": 2})
+        pt.append({"loai": "label", "id": "kq", "x": 460, "y": 468, "nhan": "S = x · y", "hienTuBuoc": s3, "nhanManhOBuoc": [sL]})
+    elif dang == "cylinder_tank":
+        kl = _skd_co(van, "kim_loai")
+        pt.append({"loai": "cylinder_tank", "id": "tru", "x": 360, "y": 70, "w": 200, "h": 310, "chatLieu": "kim_loai" if kl else "kinh",
+                   "mucNuoc": 0 if kl else 0.3, "hienTuBuoc": 1, "nhanManhOBuoc": [1],
+                   **({} if kl else {"doiMucNuoc": [{"buoc": 2, "muc": 0.6}, {"buoc": s3, "muc": 0.85}]}), "hieuUngVao": "pop"})
+        pt.append({"loai": "dim_line", "id": "kt_h", "x": 560, "y": 70, "x2": 560, "y2": 380, "lech": -44, "nhan": "h", "hienTuBuoc": 2})
+        pt.append({"loai": "dim_line", "id": "kt_r", "x": 360, "y": 70, "x2": 560, "y2": 70, "lech": -26, "nhan": "2r", "hienTuBuoc": 2})
+        pt.append({"loai": "label", "id": "kq", "x": 460, "y": 462, "nhan": "V = πr²h", "hienTuBuoc": s3, "nhanManhOBuoc": [sL]})
+    elif dang == "arch_bridge":
+        kieu = "cau_treo" if _skd_co(van, "cau_treo") else ("dia_hinh" if _skd_co(van, "dia_hinh") else "parabol")
+        pt.append({"loai": "arch_bridge", "id": "vom", "x": 200, "y": 80, "w": 520, "h": 290, "kieuVom": kieu, "trucDoiXung": True,
+                   "hienTuBuoc": 1, "nhanManhOBuoc": [1, s3], "hieuUngVao": "draw"})
+        pt.append({"loai": "dim_line", "id": "kt_rong", "x": 200, "y": 370, "x2": 720, "y2": 370, "lech": 40, "nhan": "Chiều rộng", "hienTuBuoc": 2})
+        pt.append({"loai": "dim_line", "id": "kt_cao", "x": 760, "y": 80, "x2": 760, "y2": 370, "lech": 0, "nhan": "Chiều cao", "hienTuBuoc": 2})
+        pt.append({"loai": "label", "id": "kq", "x": 460, "y": 474, "nhan": "y = ax² + c", "hienTuBuoc": s3, "nhanManhOBuoc": [sL]})
+    elif dang == "route_motion":
+        pt_xe = "xe" if RE_XE_CO.search(van) else ("tau" if _skd_co(van, "tau") else ("flycam" if _skd_co(van, "flycam") else "diem"))
+        pt.append({"loai": "route_motion", "id": "tuyen", "diem": [130, 340, 460, 230, 790, 340], "nhanMoc": ["A", "", "B"],
+                   "loaiPhuongTien": pt_xe, "doiViTri": [{"buoc": 2, "vi_tri": 0.5}, {"buoc": s3, "vi_tri": 1}],
+                   "hienTuBuoc": 1, "nhanManhOBuoc": [1], "hieuUngVao": "draw"})
+        pt.append({"loai": "dim_line", "id": "kt_s", "x": 130, "y": 400, "x2": 790, "y2": 400, "lech": 0, "nhan": "s", "hienTuBuoc": 2})
+        pt.append({"loai": "label", "id": "kq", "x": 460, "y": 474, "nhan": "s = v · t", "hienTuBuoc": s3, "nhanManhOBuoc": [sL]})
+    elif dang == "grid":
+        k = _skd_so_o(van)
+        khoet = _skd_co(van, "khoet")
+        o_khoet = [0, k - 1, k * (k - 1), k * k - 1] if khoet else []
+        g = {"loai": "grid", "id": "luoi", "x": 310, "y": 40, "w": 300, "h": 300, "hang": k, "cot": k, "o_khoet": o_khoet,
+             "hienTuBuoc": 1, "nhanManhOBuoc": [1], "hieuUngVao": "draw"}
+        if khoet:
+            g.update({"gachBoOBuoc": [2], "danh_so": True, "danhSoTuBuoc": s3})
+        else:
+            g.update({"o_to": [(k * k) // 2], "danh_so": True, "danhSoTuBuoc": 2, "nhanManhOBuoc": [1, s3]})
+        pt.append(g)
+        pt.append({"loai": "dim_line", "id": "kt_a", "x": 310, "y": 340, "x2": 610, "y2": 340, "lech": 34, "nhan": _skd_canh(van), "hienTuBuoc": 1})
+        pt.append({"loai": "label", "id": "kq", "x": 460, "y": 470, "nhan": "Phần còn lại = ?" if khoet else "Đếm ô = ?", "hienTuBuoc": s3, "nhanManhOBuoc": [sL]})
+    elif dang == "box_item":
+        nh = _skd_so_hop(van)
+        mau = _skd_mau(van)
+        ten = "Túi" if _skd_co(van, "tui") else "Hộp"
+        w, gap = 170, 50
+        x0 = (920 - (nh * w + (nh - 1) * gap)) // 2
+        for i in range(nh):
+            b = {"loai": "box_item", "id": "hop%d" % (i + 1), "x": x0 + i * (w + gap), "y": 100, "w": w, "h": 210, "trang_thai": "dong",
+                 "doiTrangThai": [{"buoc": 2, "trang_thai": "mo"}], "nhan": "%s %d" % (ten, i + 1), "hienTuBuoc": 1, "nhanManhOBuoc": [1]}
+            if _skd_co(van, "the"):
+                b["the"] = [mau[0], mau[1]]
+            else:
+                b["bi"] = [mau[0], mau[0], mau[1]]
+            if i == 0:
+                b["nhanManhOBuoc"] = [1, s3]
+            pt.append(b)
+        pt.append({"loai": "label", "id": "kq", "x": 460, "y": 440, "nhan": "P(A) = ?", "hienTuBuoc": s3, "nhanManhOBuoc": [sL]})
+    elif dang == "chart_cot":
+        lai = _skd_co(van, "lai")
+        nhan_cot = ["T%d" % (i + 1) for i in range(5)] if _skd_co(van, "thang") else ["Kỳ %d" % (i + 1) for i in range(5)]
+        pt.append({"loai": "chart_25d", "id": "bd", "x": 170, "y": 70, "w": 580, "h": 320, "kieuBieuDo": "cot", "giaTri": [40, 52, 64, 80, 100],
+                   "nhanCot": nhan_cot, "diemNhan": 4, "hienTuBuoc": 1, "nhanManhOBuoc": [1, s3], "hieuUngVao": "pop"})
+        pt.append({"loai": "label", "id": "nhip", "x": 460, "y": 44, "nhan": "× (1 + r) mỗi kỳ" if lai else "Tăng đều mỗi kỳ", "hienTuBuoc": 2})
+        pt.append({"loai": "label", "id": "kq", "x": 460, "y": 470, "nhan": "Sau n kỳ = ?", "hienTuBuoc": s3, "nhanManhOBuoc": [sL]})
+    else:
+        nho = _skd_co(van, "nho_nhat")
+        pt.append({"loai": "chart_25d", "id": "bd", "x": 170, "y": 60, "w": 580, "h": 330, "kieuBieuDo": "duong",
+                   "giaTri": [60, 36, 20, 12, 10, 16, 30, 52] if nho else [10, 34, 52, 62, 64, 58, 44, 22], "diemNhan": 4,
+                   "hienTuBuoc": 1, "nhanManhOBuoc": [1, s3], "hieuUngVao": "draw"})
+        pt.append({"loai": "label", "id": "nhip", "x": 460, "y": 40, "nhan": "Khảo sát hàm số", "hienTuBuoc": 2})
+        pt.append({"loai": "label", "id": "kq", "x": 460, "y": 470, "nhan": "Giá trị nhỏ nhất" if nho else "Giá trị lớn nhất", "hienTuBuoc": s3, "nhanManhOBuoc": [sL]})
+    return {"viewBox": [0, 0, 920, 500], "mo_ta": "Tự cứu 0-API sanKhauDong: " + dang, "tu_cuu": True, "dang": dang, "phan_tu": pt}
+
+
+def _dam_bao_3_buoc(kb, k4):
     if not isinstance(k4.get("buoc"), list) or len(k4["buoc"]) < 3:
         canh = kb.get("canh") if isinstance(kb.get("canh"), list) else []
         buoc_moi = []
@@ -949,6 +1112,55 @@ def cuu_kb_t2(kb):
                 "the": [],
             })
         k4["buoc"] = buoc_moi
+
+
+def cuu_kb_skd(kb):
+    """v104: gắn sanKhauDong tự cứu 0-API vào `kb` (đủ >= 3 bước), cờ tuyen_t2 + tu_cuu_t2. Không người que, không widget cũ."""
+    import san_khau_dong
+    if not isinstance(kb, dict):
+        return {"ok": False, "loi": "kb không hợp lệ"}
+    k4 = kb.get("khung4tang")
+    if not isinstance(k4, dict):
+        k4 = {}
+        kb["khung4tang"] = k4
+    _dam_bao_3_buoc(kb, k4)
+    sk = dung_san_khau_dong_du_phong(kb)
+    loi = san_khau_dong.kiem_san_khau_dong(sk, san_khau_dong.so_buoc_kb(kb) or None, san_khau_dong.de_bai_kb(kb))
+    if loi:
+        return {"ok": False, "loi": "; ".join(loi[:4]), "manh": "skd:" + sk["dang"]}
+    kb["sanKhauDong"] = sk
+    kb["tuyen_t2"] = "san_khau_dong"
+    kb["tu_cuu_t2"] = True
+    kb.pop("tu_sinh_hong", None)
+    k4.pop("canh_3d_vector", None)
+    k4.pop("tu_sinh", None)
+    if isinstance(k4.get("san_khau"), dict):
+        k4.pop("san_khau", None)
+    if kb.get("san_khau_dich") == "tu_sinh_svg":
+        kb.pop("san_khau_dich", None)
+    return {"ok": True, "manh": "skd:" + sk["dang"], "so_lop": len(sk["phan_tu"]), "tu_cuu_t2": True}
+
+
+def cuu_kb_t2(kb):
+    """Gắn sân khấu dự phòng tất định trực tiếp vào kịch bản `kb`, xóa lỗi thiếu hình / đứng im Tầng 2.
+    v104: bài TT / VD khóa tuyến SanKhauDong -> tự cứu bằng đặc tả sanKhauDong (cuu_kb_skd), không còn tu_sinh người que."""
+    if not isinstance(kb, dict):
+        return {"ok": False, "loi": "kb không hợp lệ"}
+    try:
+        import san_khau_dong
+        if san_khau_dong.la_bai_khoa_skd(kb):
+            if san_khau_dong.co_skd_hop_le(kb):   # đặc tả Gemini đã đạt cổng -> giữ, không ghi đè
+                sk = san_khau_dong.doc_san_khau_dong(kb)
+                kb["tuyen_t2"] = "san_khau_dong"
+                return {"ok": True, "manh": "skd:giu", "so_lop": len(sk.get("phan_tu") or []), "giu_nguyen": True}
+            return cuu_kb_skd(kb)
+    except Exception:   # noqa: BLE001
+        pass
+    k4 = kb.get("khung4tang")
+    if not isinstance(k4, dict):
+        k4 = {}
+        kb["khung4tang"] = k4
+    _dam_bao_3_buoc(kb, k4)
 
     kq = tao_tu_sinh_du_phong(kb, kiem_tra=True)
     kb["san_khau_dich"] = "tu_sinh_svg"

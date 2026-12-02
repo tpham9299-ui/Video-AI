@@ -680,3 +680,10 @@ Gốc treo: `chay_bp1.js` đặt `THOI_GIAN_TOI_DA_MS = 22 phút` (> timeout 20 
 - Gỡ chia đôi người que trong `du_phong_t2.py`; xóa `so_do_du_kien` → `cot_so_lieu`; `hop_the_mau` bỏ mặc định 1 hộp 4 thanh; `day_the_so` thêm khay; `tu_sinh_svg` bỏ luật nửa trái/nửa phải.
 - Outro: nhãn tự co/xuống dòng theo từ (`vuaNhanTomTat`), `DAI_CHIEN_THUAT` 36 → 48, luôn 3 thẻ; T3 không thẻ rỗng ở bước Đáp án.
 - QA `scripts/qa_san_khau_dong.py` + `qa_chup_khung.mjs`; test `test_san_khau_dong_p2.mjs` (vào `npm run kiem-tra`); cập nhật `test_viec1_tu_cuu.py`, `test_v102_3.py`.
+
+## v104 (02/12/2026) — Hợp nhất 1 phong cách SanKhauDong Tactile 2.5D (TT & VD)
+- Khóa tuyến bằng cờ `tuyen_t2`; tự cứu 0-API sinh `sanKhauDong` theo dạng đề (Python ↔ `.gs` so khớp); gỡ người que / tu_sinh / khuôn 3D cho bài mới.
+- 6 mô hình thực tế mới + làm lại đồ họa `SanKhauDong.tsx`; T3 ẩn số tròn thừa; phụ đề chữ số đếm.
+- Sửa lỗi cũ: regex lọc t2_trong ở `BoPhan1.gs` dính ký tự backspace (`` thay ``) nên v103 chưa bao giờ lọc được -> BP2 lặp vô hạn khi tự cứu.
+- QA 8 ảnh; test `test_skd_hop_nhat.py`, `test_skd_hop_nhat_gs.cjs`; cập nhật `test_viec1_tu_cuu.py`; thêm `scripts/san_khau_dong.py` vào sparse-checkout BP1/BP2.
+- Sửa thêm `KiemTraHinh.gs` dòng 30: `cây` bị dính ký tự backspace nên mẫu "cây" chưa bao giờ khớp.

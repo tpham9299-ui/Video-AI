@@ -13,13 +13,13 @@
   {
    "so": 1,
    "loai": "de_bai",
-   "loi_thoai": "Tấm bìa vuông cạnh mười đề-xi-mét, khoét góc hai lần thì còn lại bao nhiêu?",
+   "loi_thoai": "Tấm bìa vuông cạnh 10 đề-xi-mét, khoét góc 2 lần thì còn lại bao nhiêu?",
    "noi_dung_man_hinh": []
   },
   {
    "so": 2,
    "loai": "phan_tich",
-   "loi_thoai": "Chia tấm bìa thành chín ô và khoét bỏ bốn ô ở góc.",
+   "loi_thoai": "Chia tấm bìa thành 9 ô và khoét bỏ 4 ô ở góc.",
    "noi_dung_man_hinh": [
     "S_0 = 100"
    ]
@@ -27,7 +27,7 @@
   {
    "so": 3,
    "loai": "phan_tich",
-   "loi_thoai": "Còn lại năm ô, đánh số từ một đến năm, tức năm phần chín diện tích.",
+   "loi_thoai": "Còn lại 5 ô, đánh số từ 1 đến 5, tức 5 phần 9 diện tích.",
    "noi_dung_man_hinh": [
     "S_1 = 5/9 S_0"
    ]
@@ -35,13 +35,13 @@
   {
    "so": 4,
    "loai": "tinh_toan",
-   "loi_thoai": "Mỗi ô còn lại lại chia chín phần nhỏ hơn.",
+   "loi_thoai": "Mỗi ô còn lại lại chia 9 phần nhỏ hơn.",
    "noi_dung_man_hinh": []
   },
   {
    "so": 5,
    "loai": "tinh_toan",
-   "loi_thoai": "Khoét tiếp hai mươi góc tí hon, diện tích nhân thêm năm phần chín.",
+   "loi_thoai": "Khoét tiếp 20 góc tí hon, diện tích nhân thêm 5 phần 9.",
    "noi_dung_man_hinh": [
     "S_2 = (5/9)^2 S_0"
    ]
@@ -49,7 +49,7 @@
   {
    "so": 6,
    "loai": "dap_an",
-   "loi_thoai": "Vậy diện tích còn lại là hai nghìn năm trăm phần tám mươi mốt đề-xi-mét vuông.",
+   "loi_thoai": "Vậy diện tích còn lại là 2500 phần 81 đề-xi-mét vuông.",
    "noi_dung_man_hinh": [
     "2500/81"
    ]
@@ -80,7 +80,7 @@
    },
    {
     "canh": 2,
-    "khi_noi": "khoét bỏ bốn ô",
+    "khi_noi": "khoét bỏ 4 ô",
     "nhan": "Phân tích",
     "tieu_de": "Khoét 4 góc",
     "the": [
@@ -94,7 +94,7 @@
    },
    {
     "canh": 3,
-    "khi_noi": "Còn lại năm ô",
+    "khi_noi": "Còn lại 5 ô",
     "nhan": "Phân tích",
     "tieu_de": "Còn 5 hình vuông",
     "the": [
@@ -108,7 +108,7 @@
    },
    {
     "canh": 4,
-    "khi_noi": "lại chia chín",
+    "khi_noi": "lại chia 9",
     "nhan": "Tính toán",
     "tieu_de": "Chia nhỏ 5 hình vuông",
     "the": [
@@ -120,7 +120,7 @@
    },
    {
     "canh": 5,
-    "khi_noi": "hai mươi góc",
+    "khi_noi": "20 góc",
     "nhan": "Tính toán",
     "tieu_de": "Khoét tiếp 20 góc",
     "the": [
@@ -200,22 +200,23 @@
     "hieuUngVao": "draw"
    },
    {
-    "loai": "line",
+    "loai": "dim_line",
     "id": "canh",
     "x": 310,
-    "y": 370,
+    "y": 348,
     "x2": 610,
-    "y2": 370,
+    "y2": 348,
+    "lech": 26,
     "nhan": "10 dm",
     "hienTuBuoc": 1
    },
    {
     "loai": "arrow",
     "id": "mui",
-    "x": 720,
-    "y": 60,
-    "x2": 625,
-    "y2": 70,
+    "x": 830,
+    "y": 170,
+    "x2": 650,
+    "y2": 80,
     "nhan": "khoét 4 góc",
     "mau": "do",
     "hienTuBuoc": 2,

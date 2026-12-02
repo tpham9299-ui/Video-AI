@@ -267,20 +267,25 @@ def test_bp2_chuyen_tuyen_va_tu_cuu_khung3d_rong():
         tu_cuu_t2: kbSaved && kbSaved.tu_cuu_t2,
         co_ma: Boolean(kbSaved && kbSaved.khung4tang && kbSaved.khung4tang.tu_sinh && kbSaved.khung4tang.tu_sinh.ma),
         co_log_tu_cuu: logs.some(x => /tu_cuu_t2: true/.test(x)),
+        // v104: bài THUC_TE mới khóa 1 tuyến SanKhauDong -> tự cứu bằng đặc tả sanKhauDong (không tu_sinh người que)
+        co_skd: Boolean(kbSaved && kbSaved.sanKhauDong && Array.isArray(kbSaved.sanKhauDong.phan_tu) && kbSaved.sanKhauDong.phan_tu.length),
+        tuyen_t2: kbSaved && kbSaved.tuyen_t2,
+        co_log_skd: logs.some(x => /tự cứu 0-API sanKhauDong/.test(x)),
       }));
     """)
     kq = json.loads(out)
     assert kq["st"] == "CO_KICH_BAN", f"Không lưu được CO_KICH_BAN: {kq}"
     assert "BO_KHONG_DAT" not in str(kq["gc"]), f"Bị hủy oan BO_KHONG_DAT: {kq}"
-    assert kq["san_khau_dich"] == "tu_sinh_svg", f"Chưa chuyển tuyến tu_sinh_svg: {kq}"
-    assert kq["tu_cuu_t2"] is True and kq["co_log_tu_cuu"], f"Thiếu cờ tu_cuu_t2: {kq}"
-    assert kq["co_ma"] is True, f"Thiếu mã tu_sinh tự cứu: {kq}"
-    # Số lần AI sửa (sau lần tạo đầu) <= 1 (tổng soLanGoiTuSinh <= 2: 1 tạo + 1 sửa, soLanGoiSuaChung == 0)
-    assert kq["soLanGoiTuSinh"] <= 2 and kq["soLanGoiSuaChung"] == 0, f"Gọi AI sửa quá nhiều: {kq}"
+    # v104: KHÓA 1 TUYẾN SanKhauDong — Tầng 2 tự cứu 0-API bằng đặc tả sanKhauDong (không còn tu_sinh / người que kho_manh_svg)
+    assert kq["tuyen_t2"] == "san_khau_dong" and kq["co_skd"], f"Chưa khóa tuyến sanKhauDong: {kq}"
+    assert kq["tu_cuu_t2"] is True and kq["co_log_skd"], f"Thiếu cờ tu_cuu_t2 / nhật ký tự cứu sanKhauDong: {kq}"
+    assert kq["co_ma"] is False, f"Không được sinh mã tu_sinh cho bài khóa tuyến SanKhauDong: {kq}"
+    # Không gọi AI viết tu_sinh, không lượt sửa chung vì thiếu hình (sanKhauDong hợp lệ = có hình T2)
+    assert kq["soLanGoiTuSinh"] == 0 and kq["soLanGoiSuaChung"] == 0, f"Gọi AI sửa quá nhiều: {kq}"
 
 
 thu("chonSanKhau_ (Python + JS): THUC_TE không khớp 8 khuôn 3D -> tu_sinh_svg, khớp rõ -> 3d_vector", test_dinh_tuyen_3d_khong_nham)
-thu("BP2 xuLyKichBan_: KHUNG4TANG_3D_RONG tự chuyển tuyến tu_sinh_svg, AI sửa <= 1 lần, tự cứu -> CO_KICH_BAN", test_bp2_chuyen_tuyen_va_tu_cuu_khung3d_rong)
+thu("BP2 xuLyKichBan_ (v104): KHUNG4TANG_3D_RONG -> tự cứu 0-API sanKhauDong, 0 lượt AI tu_sinh, -> CO_KICH_BAN", test_bp2_chuyen_tuyen_va_tu_cuu_khung3d_rong)
 
 
 # =============================================================================

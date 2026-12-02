@@ -52,6 +52,7 @@ jobs:
             scripts/tu_sinh_svg.py
             scripts/kho_manh_svg.py
             scripts/du_phong_t2.py
+            scripts/san_khau_dong.py
             scripts/khop_hinh_de.py
             scripts/khung4tang
             scripts/khung4tang_v93.py

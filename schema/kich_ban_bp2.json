@@ -599,7 +599,13 @@
                 "grid",
                 "box_item",
                 "tree_node",
-                "label"
+                "label",
+                "land_fence",
+                "cylinder_tank",
+                "arch_bridge",
+                "route_motion",
+                "chart_25d",
+                "dim_line"
               ]
             },
             "id": {
@@ -750,6 +756,128 @@
                 "slide_out",
                 "draw"
               ]
+            },
+            "canhRao": {
+              "type": "ARRAY",
+              "items": {
+                "type": "STRING",
+                "enum": [
+                  "tren",
+                  "duoi",
+                  "trai",
+                  "phai"
+                ]
+              }
+            },
+            "boSong": {
+              "type": "STRING",
+              "enum": [
+                "khong",
+                "tren",
+                "duoi",
+                "trai",
+                "phai"
+              ]
+            },
+            "chatLieu": {
+              "type": "STRING",
+              "enum": [
+                "kim_loai",
+                "kinh"
+              ]
+            },
+            "mucNuoc": {
+              "type": "NUMBER"
+            },
+            "doiMucNuoc": {
+              "type": "ARRAY",
+              "items": {
+                "type": "OBJECT",
+                "required": [
+                  "buoc",
+                  "muc"
+                ],
+                "properties": {
+                  "buoc": {
+                    "type": "INTEGER"
+                  },
+                  "muc": {
+                    "type": "NUMBER"
+                  }
+                }
+              }
+            },
+            "kieuVom": {
+              "type": "STRING",
+              "enum": [
+                "parabol",
+                "cau_treo",
+                "dia_hinh"
+              ]
+            },
+            "trucDoiXung": {
+              "type": "BOOLEAN"
+            },
+            "loaiPhuongTien": {
+              "type": "STRING",
+              "enum": [
+                "xe",
+                "tau",
+                "flycam",
+                "diem"
+              ]
+            },
+            "nhanMoc": {
+              "type": "ARRAY",
+              "items": {
+                "type": "STRING"
+              }
+            },
+            "doiViTri": {
+              "type": "ARRAY",
+              "items": {
+                "type": "OBJECT",
+                "required": [
+                  "buoc",
+                  "vi_tri"
+                ],
+                "properties": {
+                  "buoc": {
+                    "type": "INTEGER"
+                  },
+                  "vi_tri": {
+                    "type": "NUMBER"
+                  }
+                }
+              }
+            },
+            "kieuBieuDo": {
+              "type": "STRING",
+              "enum": [
+                "cot",
+                "duong"
+              ]
+            },
+            "giaTri": {
+              "type": "ARRAY",
+              "items": {
+                "type": "NUMBER"
+              }
+            },
+            "nhanCot": {
+              "type": "ARRAY",
+              "items": {
+                "type": "STRING"
+              }
+            },
+            "donVi": {
+              "type": "STRING"
+            },
+            "diemNhan": {
+              "type": "INTEGER"
+            },
+            "lech": {
+              "type": "NUMBER"
             }
           }
         }

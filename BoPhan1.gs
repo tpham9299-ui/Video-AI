@@ -1192,6 +1192,12 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
       if (kb && kb.khung4tang && typeof lapSanKhauDong_ === 'function' && laBaiSanKhauDong_(r, kb) && !kb.skd_da_thu && conDuGoiGemini_()) {
         try { lapSanKhauDong_(kb, r, sn); } catch (eSkd) { if (/^(HET_HAN_MUC|QUA_TAI|HET_GIO|KHO_GITHUB_KHONG_KHA_DUNG)$/.test(String(eSkd.message))) { luuNhapKichBan_(r.id, kb); throw eSkd; } }
       }
+      // v104 KHÓA 1 TUYẾN: bài TT / VD mới CHỈ dựng Tầng 2 bằng SanKhauDong — Gemini trượt cổng / hết lượt -> tự cứu 0-API
+      // tuCuuSanKhauDong_ (đặc tả tất định theo dạng đề), tuyệt đối không rơi về người que / tu_sinh_svg / khuôn 3D / SanKhau2D.
+      if (kb && kb.khung4tang && typeof laBaiSanKhauDong_ === 'function' && laBaiSanKhauDong_(r, kb)) {
+        kb.tuyen_t2 = 'san_khau_dong';
+        if (typeof coSanKhauDongHopLe_ === 'function' && !coSanKhauDongHopLe_(kb) && typeof tuCuuSanKhauDong_ === 'function') tuCuuSanKhauDong_(kb, r);
+      }
       var coSkd_ = function () { return typeof coSanKhauDongHopLe_ === 'function' && coSanKhauDongHopLe_(kb); };
       // v99.1: đề thực tế giàu hình ảnh / dạng lạ -> sân khấu tự sinh 2.5D (tối đa 1 lần vá khi thiếu hình, rồi tự cứu tất định)
       if (kb && kb.khung4tang && typeof dungTuSinh_ === 'function' && dungTuSinh_(r, kb) && !(kb.khung4tang.tu_sinh || {}).ma && !kb.tu_sinh_da_thu && !coSkd_() && conDuGoiGemini_()) {
@@ -1214,7 +1220,7 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
         // v103: chuỗi đẳng thức hai vế lệch trên thẻ T3 (100 = 500/9 - 2000/81) -> 1 lượt AI sửa; còn sót thì BP3 tự bỏ vế lệch
         if (typeof loiDangThucKb_ === 'function') dg.nang = dg.nang.concat(loiDangThucKb_(kb));
         // v103: sanKhauDong hợp lệ = Tầng 2 có hình khớp đề theo từng bước -> không coi là t2_trong / 3D rỗng
-        if (coSkd_()) dg.nang = dg.nang.filter(function (x) { return !/^(?:t2_trong|KHUNG4TANG_3D_RONG|hinh_dung_im)/.test(String(x)); });
+        if (coSkd_()) dg.nang = dg.nang.filter(function (x) { return !/^(?:t2_trong|KHUNG4TANG_3D_RONG|hinh_dung_im)\b/.test(String(x)); });
         // Chống thiếu hình Tầng 2 & chống đốt quota key:
         //  - Gặp KHUNG4TANG_3D_RONG -> tự chuyển tuyến ngay sang tu_sinh_svg (tuyệt đối không bắt AI sửa 8 khuôn 3D).
         //  - Với KHUNG4TANG_3D_RONG / t2_trong / hinh_dung_im -> gọi AI sửa tối đa 1 lần (kèm khung mẫu kho_manh_svg < 15 dòng);
@@ -1258,6 +1264,7 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
           var skdCu = kb && kb.sanKhauDong;   // v103: lượt sửa kịch bản không làm mất sân khấu động đã qua cổng kiểm định
           kb = kbMoi;
           if (skdCu && !kb.sanKhauDong) { kb.sanKhauDong = skdCu; kb.skd_da_thu = true; }
+          if (skdCu && !kb.tuyen_t2) kb.tuyen_t2 = 'san_khau_dong';
         }
         lanSua++;
       }
@@ -1353,7 +1360,12 @@ function xuLyKichBan_(sh, bc, bat, chiUuTien, chiIds) {
           nhatKy_('CONG_LOC_SOM_BP2', r.id + ': chặn trước khi lưu (' + loiPF.slice(0, 3).join('; ').slice(0, 220) + ') -> tự sửa bằng Gemini');
           var kbPF = null;
           try { kbPF = suaKichBanBangGemini_(kb, loiPF, prompt, sn); } catch (ePfG) { if (/^(HET_HAN_MUC|QUA_TAI|HET_GIO|KHO_GITHUB_KHONG_KHA_DUNG)$/.test(String(ePfG.message))) { luuNhapKichBan_(r.id, kb); throw ePfG; } }
-          if (kbPF && Array.isArray(kbPF.canh) && kbPF.canh.length) kb = kbPF;
+          if (kbPF && Array.isArray(kbPF.canh) && kbPF.canh.length) {
+            var skdPF = kb && kb.sanKhauDong, tuyenPF = kb && kb.tuyen_t2;   // v104: lượt sửa Pre-flight giữ sân khấu động + cờ khóa tuyến
+            kb = kbPF;
+            if (skdPF && !kb.sanKhauDong) { kb.sanKhauDong = skdPF; kb.skd_da_thu = true; }
+            if (tuyenPF && !kb.tuyen_t2) kb.tuyen_t2 = tuyenPF;
+          }
           chuanBiKichBan_(kb, r, ctxSua);
           loiPF = congLocSomBP2_(kb, r);
         }
@@ -5033,6 +5045,8 @@ function vaLego_(kb, r, sn, loi) {
 function tuCuuTang2_(kb, r, lyDo) {
   if (!kb || typeof kb !== 'object') return false;
   r = r || {};
+  // v104: bài TT / VD khóa tuyến SanKhauDong -> tự cứu bằng đặc tả sanKhauDong (không người que kho_manh_svg)
+  if (typeof laBaiSanKhauDong_ === 'function' && typeof tuCuuSanKhauDong_ === 'function' && laBaiSanKhauDong_(r, kb)) return tuCuuSanKhauDong_(kb, r);
   if (!kb.khung4tang || typeof kb.khung4tang !== 'object') kb.khung4tang = {};
   if (!Array.isArray(kb.khung4tang.buoc) || kb.khung4tang.buoc.length < 3) {
     var dsCanh = Array.isArray(kb.canh) ? kb.canh : [];

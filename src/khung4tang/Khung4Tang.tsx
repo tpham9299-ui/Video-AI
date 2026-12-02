@@ -134,7 +134,8 @@ export const Khung4Tang: React.FC<Khung4TangVao> = (p) => {
   const canh = useMemo(() => chuanHoaCanh3DV(p.canh3dv, buoc.map((b) => b.t), p.tongFrame / fps).canh, [p.canh3dv, buoc, p.tongFrame, fps]);
   // Độc quyền tuyệt đối ở T2 (mutually exclusive): khi có dữ liệu tu_sinh_svg hợp lệ -> BẮT BUỘC chỉ render SanKhauTuSinh,
   // ẩn hoàn toàn sân khấu 2D / khuôn 3D và lớp tiến trình mặc định để không bao giờ chồng 2 sân khấu.
-  const coTuSinhHopLe = Boolean(p.tuSinh?.lop?.some((l) => Boolean(l.svg && l.svg.trim())));
+  // v104: đặc tả sanKhauDong (dacTa) LUÔN thắng — kể cả khi lớp SVG dự phòng rỗng (khóa 1 tuyến SanKhauDong cho TT / VD)
+  const coTuSinhHopLe = Boolean(p.tuSinh?.dacTa?.phan_tu?.length) || Boolean(p.tuSinh?.lop?.some((l) => Boolean(l.svg && l.svg.trim())));
   const sk2 = p.khongGian || coTuSinhHopLe || (p.batBuocMinhHoa && p.sanKhau?.loai === 'tu_duy_dai_so') ? null : p.sanKhau || null;
   const tsVao: Khung4TangVao['tuSinh'] = !p.khongGian
     ? coTuSinhHopLe
@@ -246,7 +247,7 @@ export const Khung4Tang: React.FC<Khung4TangVao> = (p) => {
     return ds;
   }, [buoc, p.deGhim, fps]);
 
-  if (canVat && !kg && !ts?.lop?.length && !p.canh3dv && sk2?.loai !== 'so_do_2d') {
+  if (canVat && !kg && !ts?.lop?.length && !ts?.dacTa?.phan_tu?.length && !p.canh3dv && sk2?.loai !== 'so_do_2d') {
     throw new Error('t2_trong: thiếu sân khấu vật thể cho bài thực tế');
   }
 
